@@ -20,22 +20,28 @@ SANITIZERS = {
 }
 
 
-class BatteryTelemetryTest(unittest.TestCase):
-    def build_and_run(self, sanitizer):
-        with tempfile.TemporaryDirectory() as tmp:
-            binary = Path(tmp) / "battery-telemetry-test"
-            subprocess.run(
-                ["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pthread", "-g",
-                 *SANITIZERS[sanitizer], str(HERE / "test_battery_telemetry.cc"), "-o", str(binary)],
-                check=True,
-            )
-            subprocess.run([str(binary), str(GOLDEN)], check=True, env=dict(os.environ))
+def build_and_run(source, sanitizer, *args):
+    with tempfile.TemporaryDirectory() as tmp:
+        binary = Path(tmp) / Path(source).stem
+        subprocess.run(
+            ["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pthread", "-g",
+             *SANITIZERS[sanitizer], str(HERE / source), "-o", str(binary)],
+            check=True,
+        )
+        subprocess.run([str(binary), *args], check=True, env=dict(os.environ))
 
+
+class BatteryTelemetryTest(unittest.TestCase):
     def test_with_address_sanitizer(self):
-        self.build_and_run("address")
+        build_and_run("test_battery_telemetry.cc", "address", str(GOLDEN))
 
     def test_with_thread_sanitizer(self):
-        self.build_and_run("thread")
+        build_and_run("test_battery_telemetry.cc", "thread", str(GOLDEN))
+
+
+class BatteryDiscoveryTest(unittest.TestCase):
+    def test_discovery_sequencer(self):
+        build_and_run("test_battery_discovery.cc", "address")
 
 
 if __name__ == "__main__":
