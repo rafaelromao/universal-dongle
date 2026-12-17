@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile with NCS using an isolated toolchain, including inside keyboards' build container.
+# Compile with NCS using an isolated toolchain.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +17,7 @@ for cmd in git python3 wget ninja gperf cmake; do
     fi
 done
 
-# Keep the existing image's Python 3.10 and Zephyr SDK 0.17.0 untouched.
+# Keep system Python and any installed Zephyr SDK untouched.
 # Install the newer tools only on the first universal-dongle build, in the
 # repository's persistent build directory, not in the disposable container.
 tools="$cache_dir/toolchain/$(uname -m)"
@@ -34,7 +34,7 @@ fi
 export UV_PYTHON_INSTALL_DIR="$tools/python"
 export UV_CACHE_DIR="$tools/uv-cache"
 # West scripts contain absolute interpreter paths; recreate a moved or
-# incomplete environment rather than accidentally using the ZMK system west.
+# incomplete environment rather than accidentally using a system west.
 if [[ ! -x "$venv/bin/python" ]] || ! "$venv/bin/west" --version >/dev/null 2>&1; then
     "$uv" venv --clear --managed-python --python "$DONGLE_PYTHON_VERSION" "$venv"
     "$uv" pip install --python "$venv/bin/python" west==1.5.0 "cmake==$DONGLE_CMAKE_VERSION"

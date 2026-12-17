@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional standalone container launcher; never used by the keyboards submodule.
+# Optional Linux build container launcher.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if command -v podman >/dev/null 2>&1; then

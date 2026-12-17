@@ -75,8 +75,6 @@ need its own Bluetooth radio or BLE pairing for these keyboards.
 | Controls | Built-in reset button; optional onboard status LED |
 | Extra components | None required |
 
-The tested setup uses the same headless SuperMini form factor as the Dilemma
-dongle in the [keyboards repository](https://github.com/rafaelromao/keyboards).
 Not every board branded “SuperMini” has the same bootloader or flash layout:
 verify nice!nano compatibility before flashing. The build validates an
 application-only UF2 starting at address `0x26000` and excludes the settings
@@ -150,27 +148,6 @@ several minutes and consume several gigabytes; SDK projects and tools are
 cached. Subsequent builds reuse them while always rebuilding the application
 pristine. `-p`, `-v` and `--source` are accepted for build-script compatibility.
 
-### Integration with Rafael's keyboards repository
-
-The [keyboards repository](https://github.com/rafaelromao/keyboards) consumes
-this project as the pinned Git submodule
-`modules/rafaelromao/universal-dongle`, separate from its ZMK modules.
-Inside the keyboards checkout:
-
-```sh
-./init.sh
-# In the existing build container:
-b u
-# Equivalent:
-b universal-dongle
-```
-
-The wrapper initializes the pinned submodule if needed and delegates to
-`build.sh`. It keeps the original `build/universal-dongle/` cache and
-`build/artifacts/universal-dongle.uf2` output in the keyboards checkout.
-No second container engine, duplicated firmware sources, or changes to the
-ZMK/QMK toolchains are needed. Existing keyboard build targets are unaffected.
-
 ### Build internals
 
 | Dependency | Pin |
@@ -199,13 +176,11 @@ pairing policy. The stock WebHID interface remains compatible.
 
 ## Switching from a native dongle
 
-For Dilemma in the keyboards repository, `b dilemma` / `b dilemma -c`
-provide standalone central-left and peripheral-right builds. Follow the
-[Dilemma role-change instructions](https://github.com/rafaelromao/keyboards/blob/main/zmk/keyboards/bastardkb/dilemma/boards/shields/dilemma/README.md)
-to flash compatible roles, reset their affected settings and re-pair the
-halves. Other split keyboards likewise need standalone central and matching
-peripheral firmware. A keyboard already using standalone roles requires no
-reflash to use Universal Dongle.
+If a keyboard currently uses a native ZMK split dongle, build and flash its
+standalone central and matching peripheral roles according to the keyboard's
+own firmware documentation. Reset only the affected settings and re-pair the
+split peripherals with their central. A keyboard already using standalone roles
+requires no reflash to use Universal Dongle.
 
 To roll back, reflash your original native central-dongle and matching
 peripheral images and reset/re-pair the affected roles as documented for that
