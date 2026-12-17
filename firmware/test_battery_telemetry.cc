@@ -151,7 +151,7 @@ void source_identification() {
         other.name_space = 0x02;
         r.add_source(3, 0x64, other);
 
-        // The ZMK proxy reports 0 for a peripheral it has not heard from.
+        // Zero is a valid standard Battery Level, even for an auxiliary source.
         assert(r.update_level(0, 0x30, &zero, 1, 0));
         assert(r.update_level(0, 0x34, &seventy, 1, 0));
         // A genuine zero from a device's own battery is a reading.

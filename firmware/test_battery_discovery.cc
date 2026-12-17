@@ -103,7 +103,7 @@ void split_keyboard() {
     a = d.read_done(0x3A, 0, "Peripheral 1", 12);
     expect(a, Op::READ, 0x37);
     const uint8_t zero = 0;
-    a = d.read_done(0x37, 0, &zero, 1);  // not reported by the peripheral yet
+    a = d.read_done(0x37, 0, &zero, 1);  // the peer reports 0%; validity cannot be inferred
     expect(a, Op::SUBSCRIBE, 0x37);
     a = d.subscribed(0x37, 0);
     expect(a, Op::NONE);
