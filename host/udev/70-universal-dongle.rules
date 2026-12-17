@@ -1,0 +1,19 @@
+# Universal Dongle: lets the user at the local seat read battery telemetry from
+# the dongle's configuration interface (USB interface 1) without root.
+#
+# Only that interface of devices with HID Remapper's USB IDs gets the uaccess
+# tag; the dongle's keyboard/mouse interface and every other device keep their
+# default permissions. The HID Remapper web configurator uses the same
+# interface. If you gave your dongle other USB IDs, change them below.
+#
+# Install: sudo install -m 644 70-universal-dongle.rules /etc/udev/rules.d/
+#          sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
+# (or unplug and plug in the dongle again)
+
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="baf2", GOTO="universal_dongle_interface"
+GOTO="universal_dongle_end"
+
+LABEL="universal_dongle_interface"
+SUBSYSTEM=="hidraw", ATTRS{bInterfaceNumber}=="01", TAG+="uaccess"
+
+LABEL="universal_dongle_end"
