@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -43,7 +44,7 @@ BarWidget {
   readonly property var model: root.doc
     ? Model.view(root.doc, root.config, root.clock)
     : Model.failureView(root.failure, root.failureDetail)
-  readonly property color popupText: Color.popups.text
+  readonly property color popupText: Commons.Color.popups.text
   readonly property color dimText: Qt.darker(root.popupText, 1.5)
   readonly property string fontName: root.bar ? root.bar.fontFamily : Style.font.family
 
@@ -123,7 +124,7 @@ BarWidget {
     Text {
       anchors.verticalCenter: parent.verticalCenter
       text: root.glyph
-      color: root.model.alert ? Color.urgent : (root.bar ? root.bar.barForeground : Color.foreground)
+      color: root.model.alert ? Commons.Color.urgent : (root.bar ? root.bar.barForeground : Commons.Color.foreground)
       font.family: root.fontName
       font.pixelSize: 14
     }
@@ -132,7 +133,7 @@ BarWidget {
       anchors.verticalCenter: parent.verticalCenter
       visible: root.model.barText.length > 0
       text: root.model.barText
-      color: root.model.alert ? Color.urgent : (root.bar ? root.bar.barForeground : Color.foreground)
+      color: root.model.alert ? Commons.Color.urgent : (root.bar ? root.bar.barForeground : Commons.Color.foreground)
       font.family: root.fontName
       font.pixelSize: 12
       font.bold: root.model.severity === "critical"
@@ -240,7 +241,7 @@ BarWidget {
               id: sourceRow
               required property var modelData
               readonly property color tone: modelData.severity === "low" || modelData.severity === "critical"
-                ? Color.urgent : root.popupText
+                ? Commons.Color.urgent : root.popupText
               width: deviceBlock.width
               implicitHeight: Math.max(level.implicitHeight, Style.space(22))
 
