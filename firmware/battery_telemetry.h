@@ -221,11 +221,6 @@ public:
             return false;
         }
         uint8_t level = data[0];
-        // A ZMK central proxies 0 for a peripheral it has not heard from yet:
-        // an auxiliary battery that reports 0 is unknown, not empty.
-        if (level == 0 && described_as(*s, kDescriptionAuxiliary)) {
-            level = kUnknownLevel;
-        }
         // A repeated value only refreshes the reading's age.
         if (level != s->level || s->pending) {
             s->level = level;

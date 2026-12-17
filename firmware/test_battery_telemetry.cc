@@ -171,7 +171,7 @@ void source_identification() {
     assert(label_of(dongle, 3, 1) == "Other namespace");
 
     Report r = source_report(dongle, 0, 1);
-    assert(payload(r)[3] == kUnknownLevel && !(payload(r)[4] & kSourceValid));
+    assert(payload(r)[3] == 0 && (payload(r)[4] & kSourceValid));
     r = source_report(dongle, 0, 2);
     assert(payload(r)[3] == 70 && (payload(r)[4] & kSourceValid));
     assert(payload(r)[7] == kSigNamespace && u16(payload(r) + 8) == kDescriptionAuxiliary);

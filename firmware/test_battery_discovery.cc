@@ -116,7 +116,7 @@ void split_keyboard() {
     assert(Registry::kind(dev, 0) == SourceKind::CENTRAL && dev.sources[0].level == 90);
     assert(Registry::kind(dev, 1) == SourceKind::PERIPHERAL && label(dev.sources[1]) == "Peripheral 0");
     assert(dev.sources[1].level == 70 && dev.sources[1].notifying);
-    assert(dev.sources[2].level == kUnknownLevel);
+    assert(dev.sources[2].level == 0);
 
     // Notifications keep the registry current.
     const uint8_t sixty_nine = 69;
