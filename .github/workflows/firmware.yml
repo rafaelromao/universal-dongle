@@ -3,9 +3,9 @@ name: Firmware
 on:
   push:
     branches: [main]
-    paths: ["build.sh", "init.sh", "scripts/**", "firmware/**", "Containerfile", ".github/workflows/firmware.yml"]
+    paths: ["build.sh", "init.sh", "scripts/**", "firmware/**", "host/**", "quickshell/**", "Containerfile", ".github/workflows/firmware.yml"]
   pull_request:
-    paths: ["build.sh", "init.sh", "scripts/**", "firmware/**", "Containerfile", ".github/workflows/firmware.yml"]
+    paths: ["build.sh", "init.sh", "scripts/**", "firmware/**", "host/**", "quickshell/**", "Containerfile", ".github/workflows/firmware.yml"]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +35,17 @@ jobs:
             LICENSE
             firmware/LICENSE.hid-remapper
             firmware/upstream.env
-            firmware/patches/0001-reset-button-pairing.patch
+            firmware/patches/*.patch
             firmware/pairing_window.h
+            firmware/battery_*.h
+            firmware/battery_gatt.cc
           if-no-files-found: error
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 -m unittest discover -s host/tests -t host -v
+      - run: node --test quickshell/tests/*.test.mjs

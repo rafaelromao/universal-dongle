@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "rafaelromao.universal-dongle",
+  "name": "Universal Dongle battery",
+  "version": "0.1.0",
+  "author": "Universal Dongle contributors",
+  "description": "Battery levels of the keyboards connected to a Universal Dongle, read through the universal-dongle CLI",
+  "license": "MIT",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Universal Dongle battery",
+    "description": "The lowest keyboard battery level, with every keyboard and half in a popup on click",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

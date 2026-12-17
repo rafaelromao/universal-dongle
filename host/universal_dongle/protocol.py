@@ -151,7 +151,7 @@ def decode_device(payload):
 def decode_source(payload):
     slot, index, kind, level, flags, handle, namespace, description, age, label_len = struct.unpack_from(
         "<BBBBBHBHIB", payload, 0)
-    valid = bool(flags & SOURCE_VALID) and level != UNKNOWN_LEVEL
+    valid = bool(flags & SOURCE_VALID) and level <= 100
     return SourceRecord(
         slot=slot,
         index=index,

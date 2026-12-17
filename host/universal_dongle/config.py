@@ -49,7 +49,10 @@ class Config:
             if name is not None and not isinstance(name, str):
                 raise ConfigError(f"device {key!r}: name must be a string")
             sources = {}
-            for skey, value in (entry.get("sources") or {}).items():
+            source_entries = entry.get("sources", {})
+            if not isinstance(source_entries, dict):
+                raise ConfigError(f"device {key!r}: sources must be an object")
+            for skey, value in source_entries.items():
                 if isinstance(value, str):
                     value = {"label": value}
                 if not isinstance(value, dict):

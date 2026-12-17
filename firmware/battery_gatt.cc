@@ -71,72 +71,57 @@ void run(uint8_t idx, Action action);
 
 // The connection a callback belongs to, or -1 for a link that has gone.
 int index_of(struct bt_conn* conn) {
+    if (!conn) {
+        return -1;
+    }
     uint8_t idx = bt_conn_index(conn);
     return idx < CONFIG_BT_MAX_CONN && gatt[idx].conn == conn ? idx : -1;
 }
 
 uint8_t on_name(struct bt_conn* conn, uint8_t err, struct bt_gatt_read_params*, const void* data, uint16_t length) {
+    Locked locked;
     int idx = index_of(conn);
     if (idx >= 0) {
-        Action next;
-        {
-            Locked locked;
-            next = links[idx].name_read(err ? nullptr : data, err ? 0 : length);
-        }
-        run(idx, next);
+        run(idx, links[idx].name_read(err ? nullptr : data, err ? 0 : length));
     }
     return BT_GATT_ITER_STOP;
 }
 
 uint8_t on_service(struct bt_conn* conn, const struct bt_gatt_attr* attr, struct bt_gatt_discover_params*) {
+    Locked locked;
     int idx = index_of(conn);
     if (idx < 0) {
         return BT_GATT_ITER_STOP;
     }
     if (attr) {
         const auto* service = static_cast<const struct bt_gatt_service_val*>(attr->user_data);
-        Locked locked;
         links[idx].service_found(attr->handle, service->end_handle);
         return BT_GATT_ITER_CONTINUE;
     }
-    Action next;
-    {
-        Locked locked;
-        next = links[idx].services_done();
-    }
-    run(idx, next);
+    run(idx, links[idx].services_done());
     return BT_GATT_ITER_STOP;
 }
 
 uint8_t on_attribute(struct bt_conn* conn, const struct bt_gatt_attr* attr, struct bt_gatt_discover_params*) {
+    Locked locked;
     int idx = index_of(conn);
     if (idx < 0) {
         return BT_GATT_ITER_STOP;
     }
     if (attr) {
         uint16_t uuid = attr->uuid->type == BT_UUID_TYPE_16 ? BT_UUID_16(attr->uuid)->val : 0;
-        Locked locked;
         links[idx].attribute_found(attr->handle, uuid);
         return BT_GATT_ITER_CONTINUE;
     }
-    Action next;
-    {
-        Locked locked;
-        next = links[idx].attributes_done();
-    }
-    run(idx, next);
+    run(idx, links[idx].attributes_done());
     return BT_GATT_ITER_STOP;
 }
 
 uint8_t on_read(struct bt_conn* conn, uint8_t err, struct bt_gatt_read_params* params, const void* data, uint16_t length) {
+    Locked locked;
     int idx = index_of(conn);
     if (idx >= 0) {
-        Action next;
-        {
-            Locked locked;
-            next = links[idx].read_done(params->single.handle, err, data, data ? length : 0, k_uptime_get());
-        }
-        run(idx, next);
+        run(idx, links[idx].read_done(params->single.handle, err, data, data ? length : 0, k_uptime_get()));
     }
     return BT_GATT_ITER_STOP;
 }
@@ -145,23 +130,19 @@ uint8_t on_notify(struct bt_conn* conn, struct bt_gatt_subscribe_params* params,
     if (!data) {
         return BT_GATT_ITER_STOP;  // unsubscribed, e.g. on disconnection
     }
+    Locked locked;
     int idx = index_of(conn);
     if (idx >= 0) {
-        Locked locked;
         links[idx].notified(params->value_handle, data, length, k_uptime_get());
     }
     return BT_GATT_ITER_CONTINUE;
 }
 
 void on_subscribed(struct bt_conn* conn, uint8_t err, struct bt_gatt_subscribe_params* params) {
+    Locked locked;
     int idx = index_of(conn);
     if (idx >= 0) {
-        Action next;
-        {
-            Locked locked;
-            next = links[idx].subscribed(params->value_handle, err);
-        }
-        run(idx, next);
+        run(idx, links[idx].subscribed(params->value_handle, err));
     }
 }
 
@@ -181,7 +162,6 @@ void run(uint8_t idx, Action action) {
                 g.read.by_uuid.uuid = &uuid_device_name.uuid;
                 err = bt_gatt_read(g.conn, &g.read);
                 if (err) {
-                    Locked locked;
                     action = links[idx].name_read(nullptr, 0);
                     continue;
                 }
@@ -197,7 +177,6 @@ void run(uint8_t idx, Action action) {
                 g.discover.type = services ? BT_GATT_DISCOVER_PRIMARY : BT_GATT_DISCOVER_ATTRIBUTE;
                 err = bt_gatt_discover(g.conn, &g.discover);
                 if (err) {
-                    Locked locked;
                     action = services ? links[idx].services_failed() : links[idx].attributes_failed();
                     continue;
                 }
@@ -211,7 +190,6 @@ void run(uint8_t idx, Action action) {
                 g.read.single.offset = 0;
                 err = bt_gatt_read(g.conn, &g.read);
                 if (err) {
-                    Locked locked;
                     action = links[idx].read_done(action.handle, BT_ATT_ERR_UNLIKELY, nullptr, 0, k_uptime_get());
                     continue;
                 }
@@ -235,7 +213,6 @@ void run(uint8_t idx, Action action) {
                     }
                 }
                 if (err) {
-                    Locked locked;
                     action = links[idx].subscribed(action.handle, err == -EALREADY ? 0 : BT_ATT_ERR_UNLIKELY);
                     continue;
                 }
@@ -257,12 +234,8 @@ const k_timeout_t POLL_TICK = K_SECONDS(60);
 
 void poll_work_fn(struct k_work*) {
     for (uint8_t idx = 0; idx < CONFIG_BT_MAX_CONN; idx++) {
-        Action next;
-        {
-            Locked locked;
-            next = links[idx].poll(k_uptime_get());
-        }
-        run(idx, next);
+        Locked locked;
+        run(idx, links[idx].poll(k_uptime_get()));
     }
     k_work_reschedule(&poll_work, POLL_TICK);
 }
@@ -279,25 +252,22 @@ void battery_gatt_init() {
 }
 
 void battery_gatt_start(struct bt_conn* conn) {
+    if (!conn) {
+        return;
+    }
     uint8_t idx = bt_conn_index(conn);
     if (idx >= CONFIG_BT_MAX_CONN) {
         return;
     }
     const bt_addr_le_t* addr = bt_conn_get_dst(conn);
-    Action first;
-    {
-        Locked locked;
-        if (links[idx].active()) {
-            return;  // already set up for this link
-        }
-        if (gatt[idx].conn) {
-            bt_conn_unref(gatt[idx].conn);
-        }
-        gatt[idx].conn = bt_conn_ref(conn);
-        gatt[idx].subscriptions = 0;
-        first = links[idx].start(device_id(addr->type, addr->a.val), k_uptime_get());
+    Locked locked;
+    struct bt_conn_info info;
+    if (links[idx].active() || bt_conn_get_info(conn, &info) || info.state != BT_CONN_STATE_CONNECTED) {
+        return;
     }
-    run(idx, first);
+    gatt[idx].conn = bt_conn_ref(conn);
+    gatt[idx].subscriptions = 0;
+    run(idx, links[idx].start(device_id(addr->type, addr->a.val), k_uptime_get()));
 }
 
 void battery_gatt_disconnected(struct bt_conn* conn) {

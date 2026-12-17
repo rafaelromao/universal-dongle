@@ -196,10 +196,19 @@ public:
         }
         int index = find_source(*d, value_handle);
         if (index < 0) {
-            if (d->source_count >= kMaxSources) {
+            if (d->source_count < kMaxSources) {
+                index = d->source_count++;
+            } else {
+                for (uint8_t i = 0; i < d->source_count; i++) {
+                    if (!d->sources[i].found) {
+                        index = i;
+                        break;
+                    }
+                }
+            }
+            if (index < 0) {
                 return -1;
             }
-            index = d->source_count++;
             d->sources[index] = Source{};
             d->sources[index].value_handle = value_handle;
         }
