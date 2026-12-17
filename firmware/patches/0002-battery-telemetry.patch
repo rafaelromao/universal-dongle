@@ -1,0 +1,94 @@
+diff --git a/firmware-bluetooth/CMakeLists.txt b/firmware-bluetooth/CMakeLists.txt
+index 8aa98f8..3e462c1 100644
+--- a/firmware-bluetooth/CMakeLists.txt
++++ b/firmware-bluetooth/CMakeLists.txt
+@@ -13,6 +13,7 @@ target_include_directories(app PRIVATE ${REMAPPER_SRC})
+ 
+ target_sources(app PRIVATE
+     src/main.cc
++    src/battery_gatt.cc
+     ${REMAPPER_SRC}/config.cc
+     ${REMAPPER_SRC}/crc.cc
+     ${REMAPPER_SRC}/descriptor_parser.cc
+diff --git a/firmware-bluetooth/src/main.cc b/firmware-bluetooth/src/main.cc
+index 1119618..b162d36 100644
+--- a/firmware-bluetooth/src/main.cc
++++ b/firmware-bluetooth/src/main.cc
+@@ -23,6 +23,7 @@
+ #include <zephyr/usb/class/usbd_hid.h>
+ #include <zephyr/usb/usbd.h>
+ 
++#include "battery_gatt.h"
+ #include "config.h"
+ #include "descriptor_parser.h"
+ #include "globals.h"
+@@ -332,6 +333,7 @@ static void clear_bonds_work_fn(struct k_work* work) {
+     k_work_cancel_delayable(&pairing_timeout_work);
+     if (CHK(bt_unpair(BT_ID_DEFAULT, &BT_ADDR_LE_ANY_))) {
+         LOG_INF("Bonds cleared.");
++        battery_gatt_bonds_cleared();
+     } else {
+         return;
+     }
+@@ -665,6 +667,7 @@ static void disconnected(struct bt_conn* conn, uint8_t reason) {
+ 
+     uint8_t conn_idx = bt_conn_index(conn);
+     with_pairing([&](PairingWindow& window, int64_t) { window.release(conn_idx); return true; });
++    battery_gatt_disconnected(conn);
+ 
+     discovery_started[conn_idx] = false;
+ 
+@@ -834,6 +837,9 @@ static void hogp_ready_work_fn(struct k_work* work) {
+         }
+ 
+         CHK(bt_hogp_map_read(item.hogp, hogp_map_read_cb, 0, K_NO_WAIT));
++
++        // Battery telemetry runs its own GATT discovery once HID is set up.
++        battery_gatt_start(bt_hogp_conn(item.hogp));
+     }
+ }
+ static K_WORK_DEFINE(hogp_ready_work, hogp_ready_work_fn);
+@@ -908,7 +914,9 @@ static int set_report_cb(const struct device* dev, const uint8_t type, const uin
+     // If the report has an ID, it's also the first byte of the data.
+     struct set_report_type buf;
+     if ((id > 0) && (len > 0)) {
+-        if ((dev == hid_dev0) && set_report0_synchronous(id)) {
++        if ((dev == hid_dev1) && battery_gatt_is_report(id)) {
++            battery_gatt_set_report(data + 1, len - 1);
++        } else if ((dev == hid_dev0) && set_report0_synchronous(id)) {
+             handle_set_report0(id, data + 1, len - 1);
+         } else {
+             if (dev == hid_dev0) {
+@@ -934,6 +942,10 @@ static int set_report_cb(const struct device* dev, const uint8_t type, const uin
+ static int get_report_cb(const struct device* dev, const uint8_t type, const uint8_t id, const uint16_t len, uint8_t* const data) {
+     LOG_INF("report_id=%d, report_type=%d, len=%d", id, type, len);
+ 
++    if ((dev == hid_dev1) && battery_gatt_is_report(id)) {
++        return battery_gatt_get_report(data, len);
++    }
++
+     // data is only as big as the host asked for
+     uint8_t buf[CONFIG_SIZE + 1];
+     uint16_t buf_len = 0;
+@@ -1122,8 +1134,12 @@ static void usb_init() {
+         return;
+     }
+ 
++    uint32_t config_descriptor_length = 0;
++    const uint8_t* config_descriptor = battery_gatt_config_descriptor(
++        config_report_descriptor, config_report_descriptor_length, &config_descriptor_length);
++
+     if (!CHK(hid_device_register(hid_dev0, our_descriptor->descriptor, our_descriptor->descriptor_length, &ops0)) ||
+-        !CHK(hid_device_register(hid_dev1, config_report_descriptor, config_report_descriptor_length, &ops1))) {
++        !CHK(hid_device_register(hid_dev1, config_descriptor, config_descriptor_length, &ops1))) {
+         return;
+     }
+ 
+@@ -1286,6 +1302,7 @@ int main() {
+     button_init();
+     leds_init();
+     bt_init();
++    battery_gatt_init();
+     CHK(settings_subsys_init());
+     CHK(settings_register(&our_settings_handlers));
+     settings_load();
