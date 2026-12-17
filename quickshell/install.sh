@@ -11,7 +11,7 @@ fi
 
 command_path="$(cd "$root/../host/bin" && pwd)/universal-dongle"
 mkdir -p "$plugin"
-install -m 644 "$root"/omarchy/{manifest.json,Model.js,BarWidget.qml} "$plugin/"
+install -m 644 "$root"/omarchy/{manifest.json,Model.js,BarWidget.qml,BatteryMonitors.qml,qmldir} "$plugin/"
 python3 - "$plugin/BarWidget.qml" "$command_path" <<'PY'
 import json
 from pathlib import Path

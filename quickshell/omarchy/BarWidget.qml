@@ -1,19 +1,16 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "." as Battery
 import "Model.js" as Model
 
 // Universal Dongle battery levels in Omarchy's bar: a keyboard glyph and the
 // lowest level among connected keyboards, in the theme's urgent colour when it
 // is low. A click opens every keyboard and battery source in a popup.
 //
-// Data comes from one long-lived `universal-dongle battery --watch --json`,
-// which prints a JSON line only when something changes. If it exits it is
-// started again with a backoff (Model.restartDelay). Everything it shows is
-// worked out in Model.js.
+// Widgets using the same command share one CLI monitor across screens.
 //
 // Settings, in this widget's shell.json layout entry: command, lowThreshold
 // (20), criticalThreshold (10), showDisconnected (false), compact (false).
@@ -34,60 +31,33 @@ BarWidget {
     compact: root.setting("compact", undefined)
   })
 
-  property var doc: null
-  property string failure: "starting"
-  property string failureDetail: ""
-  property int failures: 0
+  property var monitor: null
+  property bool ready: false
   property real clock: Date.now() / 1000
   property bool popupOpen: false
 
-  readonly property var model: root.doc
-    ? Model.view(root.doc, root.config, root.clock)
-    : Model.failureView(root.failure, root.failureDetail)
+  readonly property var model: root.monitor && root.monitor.doc
+    ? Model.view(root.monitor.doc, root.config, Math.max(root.clock, root.monitor.receivedAt))
+    : Model.failureView(root.monitor ? root.monitor.failure : "starting",
+                        root.monitor ? root.monitor.failureDetail : "")
   readonly property color popupText: Commons.Color.popups.text
   readonly property color dimText: Qt.darker(root.popupText, 1.5)
   readonly property string fontName: root.bar ? root.bar.fontFamily : Style.font.family
 
-  function take(line) {
-    const parsed = Model.parseLine(line)
-    if (parsed.doc) {
-      root.doc = parsed.doc
-      root.failure = ""
-      root.failureDetail = ""
-      root.failures = 0
-      root.clock = Date.now() / 1000
-    } else {
-      root.doc = null
-      root.failure = parsed.error
-    }
+  function attachMonitor() {
+    if (root.monitor) Battery.BatteryMonitors.release(root.monitor)
+    root.monitor = Battery.BatteryMonitors.acquire(root.command)
   }
 
-  function monitorExited(code) {
-    root.doc = null
-    root.failure = Model.exitStatus(code)
-    root.failures += 1
-    restart.interval = Model.restartDelay(root.failures)
-    restart.restart()
+  Component.onCompleted: {
+    root.ready = true
+    root.attachMonitor()
   }
+  onCommandChanged: if (root.ready) root.attachMonitor()
+  Component.onDestruction: if (root.monitor) Battery.BatteryMonitors.release(root.monitor)
 
   function close() { root.popupOpen = false }
   function closeForPopoutSwitch() { root.popupOpen = false }
-
-  // sh reports a missing command as exit status 127.
-  Process {
-    id: monitor
-    command: ["sh", "-c", "exec \"$0\" battery --watch --json", root.command]
-    running: true
-    stdout: SplitParser { onRead: line => root.take(line) }
-    stderr: SplitParser { onRead: line => { if (line.length) root.failureDetail = line } }
-    onExited: (code, status) => root.monitorExited(code)
-  }
-
-  Timer {
-    id: restart
-    repeat: false
-    onTriggered: monitor.running = true
-  }
 
   // Ages of stale readings move on while the popup is open.
   Timer {

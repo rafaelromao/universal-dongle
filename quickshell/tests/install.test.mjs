@@ -18,7 +18,7 @@ test("installs an Omarchy bar widget without changing the layout", (t) => {
   assert.equal(manifest.schemaVersion, 1)
   assert.equal(manifest.id, "rafaelromao.universal-dongle")
   assert.deepEqual(manifest.kinds, ["bar-widget"])
-  for (const file of ["manifest.json", manifest.entryPoints.barWidget, "Model.js"]) {
+  for (const file of ["manifest.json", manifest.entryPoints.barWidget, "Model.js", "BatteryMonitors.qml", "qmldir"]) {
     assert.ok(lstatSync(join(plugin, file)).isFile())
   }
   const widget = readFileSync(join(plugin, manifest.entryPoints.barWidget), "utf8")
