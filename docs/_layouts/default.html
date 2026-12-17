@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{{ site.description | escape }}">
+  <title>{{ page.title | escape }} — BLE HID receiver</title>
+  <link rel="stylesheet" href="{{ '/assets/style.css' | relative_url }}">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="topbar">
+      <a class="brand" href="{{ '/' | relative_url }}">Universal Dongle</a>
+      <nav aria-label="Project links">
+        <a href="https://github.com/rafaelromao/universal-dongle">GitHub</a>
+        <a class="download" href="https://github.com/rafaelromao/universal-dongle/actions/workflows/firmware.yml">Download firmware</a>
+      </nav>
+    </div>
+  </header>
+  <div class="layout">
+    <aside>
+      <nav aria-label="Documentation">
+        <a href="#why-a-universal-dongle">Overview</a>
+        <a href="#quick-start">Quick start</a>
+        <a href="#hardware-and-compatibility">Hardware</a>
+        <a href="#reset-button-and-enrollment">Pairing</a>
+        <a href="#build-from-source">Build from source</a>
+        <a href="#switching-from-a-native-dongle">Migration</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+        <a href="#scope-and-validation">Validation</a>
+        <a href="#credits-and-license">License</a>
+      </nav>
+    </aside>
+    <main id="content">{{ content }}</main>
+  </div>
+  <footer>MIT licensed · <a href="https://github.com/rafaelromao/universal-dongle/issues">Issues and feedback</a></footer>
+</body>
+</html>

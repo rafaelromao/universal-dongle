@@ -1,0 +1,7 @@
+title: Universal Dongle
+description: One USB receiver for multiple independent BLE keyboards.
+url: https://rafaelromao.github.io
+baseurl: /universal-dongle
+markdown: kramdown
+kramdown:
+  input: GFM

@@ -1,0 +1,40 @@
+name: Firmware
+
+on:
+  push:
+    branches: [main]
+    paths: ["build.sh", "init.sh", "scripts/**", "firmware/**", "Containerfile", ".github/workflows/firmware.yml"]
+  pull_request:
+    paths: ["build.sh", "init.sh", "scripts/**", "firmware/**", "Containerfile", ".github/workflows/firmware.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m unittest discover -s firmware -v
+          for script in build.sh init.sh scripts/universal-dongle-build.sh; do bash -n "$script"; done
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y git wget python3-pip python3-dev \
+            python3-setuptools python3-wheel cmake ninja-build gperf ccache \
+            device-tree-compiler xz-utils file make gcc g++
+      - run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-dongle
+          path: |
+            build/artifacts/universal-dongle.uf2
+            LICENSE
+            firmware/LICENSE.hid-remapper
+            firmware/upstream.env
+            firmware/patches/0001-reset-button-pairing.patch
+            firmware/pairing_window.h
+          if-no-files-found: error
