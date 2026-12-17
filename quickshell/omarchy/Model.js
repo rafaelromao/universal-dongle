@@ -68,6 +68,14 @@ function parseLine(line) {
   if (!doc || typeof doc !== "object" || typeof doc.schema_version !== "number") return { error: "invalid-output" }
   if (doc.schema_version !== SCHEMA_VERSION) return { error: "unsupported-output" }
   if (typeof doc.status !== "string" || !Array.isArray(doc.devices)) return { error: "invalid-output" }
+  var validDevices = doc.devices.every(function (device) {
+    return device && typeof device.connected === "boolean" && Array.isArray(device.sources)
+      && device.sources.every(function (source) {
+        return source && typeof source.state === "string"
+          && (source.level === null || (Number.isInteger(source.level) && source.level >= 0 && source.level <= 100))
+      })
+  })
+  if (!validDevices) return { error: "invalid-output" }
   return { doc: doc }
 }
 

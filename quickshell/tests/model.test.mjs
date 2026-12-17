@@ -129,6 +129,7 @@ test("output lines: invalid JSON, other schema versions", () => {
   assert.deepEqual(Model.parseLine('{"schema_version": 2, "status": "ok", "devices": []}'), { error: "unsupported-output" })
   assert.deepEqual(Model.parseLine('{"schema_version": 1, "status": "ok"}'), { error: "invalid-output" })
   const parsed = Model.parseLine(JSON.stringify(golden))
+  assert.deepEqual(Model.parseLine(JSON.stringify(doc([device("Broken", [null])]))), { error: "invalid-output" })
   assert.equal(parsed.doc.devices.length, 3)
   assert.equal(Model.failureView("invalid-output").message, "The battery monitor printed something unexpected.")
 })

@@ -88,12 +88,25 @@ if [[ "$(git -C "$src" rev-parse HEAD)" != "$UPSTREAM_COMMIT" ]]; then
 fi
 # Recover our own interrupted build, but never reset unrelated tracked edits:
 # revert whichever of our patches are still applied, last first.
+interrupted=false
 for (( i = ${#patches[@]} - 1; i >= 0; i-- )); do
     if git -C "$src" apply --reverse --check "${patches[i]}" >/dev/null 2>&1; then
         git -C "$src" apply --reverse "${patches[i]}"
+        interrupted=true
     fi
 done
-remove_sources
+for file in "${sources[@]}"; do
+    if [[ -e "$app_src/$file" || -L "$app_src/$file" ]]; then
+        if [[ "$interrupted" == true && ! -L "$app_src/$file" ]] &&
+            [[ -z "$(git -C "$src" ls-files "firmware-bluetooth/src/$file")" ]] &&
+            cmp -s "$firmware/$file" "$app_src/$file"; then
+            rm -f "$app_src/$file"
+        else
+            echo "Unexpected source file: $app_src/$file" >&2
+            exit 1
+        fi
+    fi
+done
 if [[ -n "$(git -C "$src" status --porcelain --untracked-files=no)" ]]; then
     echo "Unexpected changes in $src; remove the cache and retry." >&2
     exit 1

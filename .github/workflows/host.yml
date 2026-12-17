@@ -1,0 +1,22 @@
+name: Host tools
+
+on:
+  push:
+    branches: [main]
+    paths: ["host/**", "quickshell/**", "firmware/testdata/**", ".github/workflows/host.yml"]
+  pull_request:
+    paths: ["host/**", "quickshell/**", "firmware/testdata/**", ".github/workflows/host.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 -m unittest discover -s host/tests -t host -v
+      - run: node --test quickshell/tests/*.test.mjs

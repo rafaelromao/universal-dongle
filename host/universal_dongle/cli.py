@@ -132,8 +132,13 @@ class Monitor:
             for path, link in list(self.links.items()):
                 try:
                     snap = read_snapshot(link.client)
-                    link.key = (snap.boot_id, snap.generation)
-                    link.result = DongleResult(path, snapshot=snap)
+                    if snap.consistent:
+                        link.key = (snap.boot_id, snap.generation)
+                        link.result = DongleResult(path, snapshot=snap)
+                    else:
+                        link.key = None
+                        link.result = DongleResult(path, status="error",
+                                                   message=f"{path}: battery registry changed during the read; retrying.")
                 except (OSError, protocol.ProtocolError) as e:
                     self.links.pop(path).close()
                     self.failures[path] = _failure(path, e)

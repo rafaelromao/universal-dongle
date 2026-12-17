@@ -213,11 +213,23 @@ public:
             d->sources[index].value_handle = value_handle;
         }
         Source& s = d->sources[index];
+        char label[kLabelMax];
+        uint8_t label_len = copy_text(label, kLabelMax, meta.label ? meta.label : "", meta.label ? meta.label_len : 0);
+        if (s.pending && (s.format.has_format != meta.has_format ||
+                          s.format.name_space != meta.name_space ||
+                          s.format.description != meta.description ||
+                          s.label_len != label_len ||
+                          std::memcmp(s.label, label, label_len) != 0)) {
+            s.level = kUnknownLevel;
+            s.updated_ms = 0;
+            s.poll_sent_ms = 0;
+        }
         s.found = true;
         s.format = meta;
         s.format.label = nullptr;
         s.format.label_len = 0;
-        s.label_len = copy_text(s.label, kLabelMax, meta.label ? meta.label : "", meta.label ? meta.label_len : 0);
+        s.label_len = label_len;
+        std::memcpy(s.label, label, label_len);
         changed();
         return index;
     }
@@ -226,7 +238,7 @@ public:
     // accepted.
     bool update_level(uint8_t conn, uint16_t value_handle, const uint8_t* data, size_t len, int64_t now) {
         Source* s = source(conn, value_handle);
-        if (!s || len < 1 || data[0] > 100) {
+        if (!s || !data || len != 1 || data[0] > 100) {
             return false;
         }
         uint8_t level = data[0];

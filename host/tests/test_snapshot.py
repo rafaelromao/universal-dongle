@@ -65,6 +65,14 @@ class SnapshotTest(unittest.TestCase):
         with self.assertRaises(protocol.ProtocolError):
             read_info(Client(fake))
 
+    def test_same_sequence_for_another_slot_is_retried(self):
+        records = iter([device_payload(1, 8, "Other", 0), device_payload(0, 7, "Correct", 0)])
+        fake = FakeDongle({
+            (protocol.COMMAND_INFO, 0, 0): info_payload([0]),
+            (protocol.COMMAND_DEVICE, 0, 0): lambda: next(records),
+        })
+        self.assertEqual(read_snapshot(Client(fake)).devices[0].record.name, "Correct")
+
     def test_incompatible_firmware(self):
         fake = FakeDongle({(protocol.COMMAND_INFO, 0, 0): response(protocol.COMMAND_INFO, 0, version=2)})
         with self.assertRaises(protocol.IncompatibleFirmware):

@@ -24,13 +24,11 @@ class Candidate:
 
 def run(argv, candidates=(), config=None):
     out, err = io.StringIO(), io.StringIO()
-    env = {}
-    if config is not None:
-        tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
-        tmp.write(json.dumps(config))
-        tmp.close()
-        argv = list(argv) + ["--config", tmp.name]
-    code = cli.main(argv, finder=lambda: list(candidates), stdout=out, stderr=err, now=lambda: 1_800_000_000)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "config.json"
+        path.write_text(json.dumps(config if config is not None else {}))
+        code = cli.main([*argv, "--config", str(path)], finder=lambda: list(candidates),
+                        stdout=out, stderr=err, now=lambda: 1_800_000_000)
     return code, out.getvalue(), err.getvalue()
 
 

@@ -30,6 +30,12 @@ def result_of(*devices):
 
 
 class JsonTest(unittest.TestCase):
+    def test_source_keys_do_not_collide_with_numbered_labels(self):
+        d = device("Split", [source(handle=0x12), source(handle=0x13, label="Battery 1"),
+                             source(handle=0x14)])
+        sources = build([result_of(d)], Config(), now=0)["devices"][0]["sources"]
+        self.assertEqual([s["key"] for s in sources], ["battery-2", "battery-1", "battery-3"])
+
     def test_schema_is_pinned(self):
         out = build([golden_result()], Config(), now=1_800_000_000)
         expected = json.loads(GOLDEN_JSON.read_text())

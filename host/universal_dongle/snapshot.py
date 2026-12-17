@@ -1,6 +1,7 @@
 """Reading a consistent snapshot of a dongle's battery registry."""
 
 from dataclasses import dataclass, field
+from secrets import randbelow
 from typing import List
 
 from universal_dongle import protocol
@@ -15,15 +16,21 @@ class Client:
     def __init__(self, transport, retries=4):
         self.transport = transport
         self.retries = retries
-        self.sequence = 0
+        self.sequence = randbelow(256)
 
     def request(self, command, a0=0, a1=0):
         for _ in range(self.retries + 1):
             self.sequence = (self.sequence + 1) & 0xFF
             self.transport.set_feature(protocol.REPORT_ID, protocol.encode_request(command, self.sequence, a0, a1))
             r = protocol.decode_response(self.transport.get_feature(protocol.REPORT_ID, protocol.REPORT_SIZE))
-            if r.sequence == self.sequence and r.command == command and r.status != protocol.STATUS_NO_REQUEST:
-                return r
+            if r.sequence != self.sequence or r.command != command or r.status == protocol.STATUS_NO_REQUEST:
+                continue
+            if r.status == protocol.STATUS_OK:
+                if command == protocol.COMMAND_DEVICE and r.payload[0] != a0:
+                    continue
+                if command == protocol.COMMAND_SOURCE and (r.payload[0], r.payload[1]) != (a0, a1):
+                    continue
+            return r
         raise protocol.ProtocolError("the dongle kept answering other requests; is another program using it?")
 
 
@@ -57,7 +64,7 @@ def read_info(client):
 def read_snapshot(client, attempts=5):
     """Every device and source, read until the registry's generation is the
     same before and after (bounded by `attempts`; the last read is returned,
-    marked inconsistent, if it never settles)."""
+    marked inconsistent without any device records, if it never settles)."""
     snap = None
     info = read_info(client)
     for _ in range(attempts):
@@ -79,5 +86,4 @@ def read_snapshot(client, attempts=5):
         if (after.boot_id, after.generation) == (info.boot_id, info.generation):
             return snap
         info = after
-    snap.consistent = False
-    return snap
+    return Snapshot(info.boot_id, info.generation, [], consistent=False)

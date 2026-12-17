@@ -46,9 +46,18 @@ def _source_keys(sources):
         else:
             bases.append("peripheral" if s.kind == "peripheral" else "battery")
     counts, seen, keys = Counter(bases), Counter(), []
+    reserved = set(bases)
+    taken = set()
     for base in bases:
         seen[base] += 1
-        keys.append(f"{base}-{seen[base]}" if counts[base] > 1 else base)
+        key = base
+        if counts[base] > 1:
+            key = f"{base}-{seen[base]}"
+            while key in reserved or key in taken:
+                seen[base] += 1
+                key = f"{base}-{seen[base]}"
+        taken.add(key)
+        keys.append(key)
     return keys
 
 

@@ -146,6 +146,15 @@ class PackageTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Unexpected changes", result.stderr)
 
+    def test_preserves_unrelated_file_at_copy_destination(self):
+        self.assertEqual(self.run_target().returncode, 0)
+        path = self.source / "firmware-bluetooth/src/battery_gatt.cc"
+        path.write_text("unrelated local work\n")
+        result = self.run_target()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unexpected source file", result.stderr)
+        self.assertEqual(path.read_text(), "unrelated local work\n")
+
     def test_unknown_option_rejected(self):
         self.assertEqual(self.run_target("--invalid").returncode, 2)
         self.assertFalse(self.artifact.exists())

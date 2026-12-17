@@ -227,14 +227,14 @@ void readings_over_time() {
     r = ask(dongle, kCommandSource, 0, 0, 71'000);
     assert(u32(payload(r) + 10) == 10);
 
-    // A different value is a change. Longer payloads use their first byte.
+    // A different value is a change. Extra bytes are malformed for Battery Level.
     const uint8_t longer[2] = { 48, 0xAA };
     dongle.with([&](Registry& reg) {
         assert(reg.update_level(0, 0x20, &forty_nine, 1, 72'000));
         assert(reg.generation() != after_first);
-        assert(reg.update_level(0, 0x20, longer, 2, 73'000));
+        assert(!reg.update_level(0, 0x20, longer, 2, 73'000));
     });
-    assert(payload(source_report(dongle, 0, 0))[3] == 48);
+    assert(payload(source_report(dongle, 0, 0))[3] == 49);
 
     // Readings for a connection or characteristic the registry does not know
     // are dropped.
