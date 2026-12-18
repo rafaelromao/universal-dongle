@@ -13,6 +13,8 @@
 
 #include "usb_host_os.h"
 
+#include "usb_host_os_callbacks.h"
+
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/spinlock.h>
@@ -26,7 +28,7 @@ namespace {
 struct k_spinlock lock;
 struct usb_host_os_state state;  // zero: no request seen, verdict unknown
 enum host_os notified = HOST_OS_UNKNOWN;
-void (*callback)(enum host_os) = nullptr;
+usb_host_os_callback_list callbacks;
 int64_t last_bus_event_ms = -1;
 
 void settle_handler(struct k_work*);
@@ -40,7 +42,7 @@ void settle_handler(struct k_work*) {
     const enum host_os verdict = usb_host_os_state_settle(&state);
     const bool changed = verdict != notified;
     notified = verdict;
-    void (*const cb)(enum host_os) = callback;
+    const usb_host_os_callback_list listeners = callbacks;
     k_spin_unlock(&lock, key);
 
     if (bus_down) {
@@ -49,8 +51,8 @@ void settle_handler(struct k_work*) {
         LOG_INF("usb host os: probe=%u full=%u other=%u -> %s", stats.string_probe, stats.string_full,
                 stats.string_other, host_os_name(verdict));
     }
-    if (changed && cb != nullptr) {
-        cb(verdict);
+    if (changed) {
+        usb_host_os_callbacks_call(listeners, verdict);
     }
 }
 
@@ -97,8 +99,16 @@ enum host_os usb_host_os_get(void) {
 
 void usb_host_os_set_callback(void (*cb)(enum host_os os)) {
     k_spinlock_key_t key = k_spin_lock(&lock);
-    callback = cb;
+    bool added = true;
+    if (cb == nullptr) {
+        usb_host_os_callbacks_clear(&callbacks);
+    } else {
+        added = usb_host_os_callbacks_add(&callbacks, cb);
+    }
     k_spin_unlock(&lock, key);
+    if (!added) {
+        LOG_WRN("usb host os: no room for another verdict listener");
+    }
 }
 
 void usb_host_os_usbd_msg(enum usbd_msg_type type) {

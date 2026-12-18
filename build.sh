@@ -43,7 +43,7 @@ app_src="$src/firmware-bluetooth/src"
 patches=("$firmware"/patches/*.patch)
 # Our own sources, copied next to upstream's main.cc for the build only.
 sources=(pairing_window.h battery_telemetry.h battery_discovery.h battery_gatt.h battery_gatt.cc
-    usb_host_os_classify.h usb_host_os.h usb_host_os.cc
+    usb_host_os_classify.h usb_host_os_callbacks.h usb_host_os.h usb_host_os.cc
     os_signal.h os_signal_gatt.h os_signal_gatt.cc
     led_forward.h led_forward_gatt.h led_forward_gatt.cc)
 tmp="$(mktemp "$artifact_dir/.universal-dongle.XXXXXXXX")"

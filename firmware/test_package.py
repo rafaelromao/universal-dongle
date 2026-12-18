@@ -12,7 +12,7 @@ from test_verify_uf2 import block
 ROOT = Path(__file__).resolve().parents[1]
 # Copied by build.sh next to upstream's main.cc for the build only.
 SOURCES = ["pairing_window.h", "battery_telemetry.h", "battery_discovery.h", "battery_gatt.h", "battery_gatt.cc",
-           "usb_host_os_classify.h", "usb_host_os.h", "usb_host_os.cc",
+           "usb_host_os_classify.h", "usb_host_os_callbacks.h", "usb_host_os.h", "usb_host_os.cc",
            "os_signal.h", "os_signal_gatt.h", "os_signal_gatt.cc",
            "led_forward.h", "led_forward_gatt.h", "led_forward_gatt.cc"]
 PATCHES = ["0001-reset-button-pairing.patch", "0002-battery-telemetry.patch",
