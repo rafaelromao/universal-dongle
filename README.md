@@ -222,7 +222,9 @@ the host is told never changes. The code is in `firmware/usb_host_os.cc`, hooked
 in by `firmware/patches/0003-usb-host-os-observer.patch`; the rule itself is
 `firmware/usb_host_os_classify.h`, which the compiled C++ tests run.
 
-What the log contains (the format, not a captured session):
+What the log contains, as the message text (the format, not a captured
+session; Zephyr puts its own timestamp, level, module and function name in
+front of each line):
 
 ```text
 usb bus: Bus reset at 12345 ms (+37 ms since the last bus event)
