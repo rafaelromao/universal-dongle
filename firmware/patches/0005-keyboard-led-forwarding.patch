@@ -1,0 +1,57 @@
+diff --git a/firmware-bluetooth/CMakeLists.txt b/firmware-bluetooth/CMakeLists.txt
+index 2bdf56c..a1d64ea 100644
+--- a/firmware-bluetooth/CMakeLists.txt
++++ b/firmware-bluetooth/CMakeLists.txt
+@@ -14,6 +14,7 @@ target_include_directories(app PRIVATE ${REMAPPER_SRC})
+ target_sources(app PRIVATE
+     src/main.cc
+     src/battery_gatt.cc
++    src/led_forward_gatt.cc
+     src/os_signal_gatt.cc
+     src/usb_host_os.cc
+     ${REMAPPER_SRC}/config.cc
+diff --git a/firmware-bluetooth/src/main.cc b/firmware-bluetooth/src/main.cc
+index c048189..7b81af2 100644
+--- a/firmware-bluetooth/src/main.cc
++++ b/firmware-bluetooth/src/main.cc
+@@ -27,6 +27,7 @@
+ #include "config.h"
+ #include "descriptor_parser.h"
+ #include "globals.h"
++#include "led_forward_gatt.h"
+ #include "os_signal_gatt.h"
+ #include "our_descriptor.h"
+ #include "pairing_window.h"
+@@ -671,6 +672,7 @@ static void disconnected(struct bt_conn* conn, uint8_t reason) {
+     with_pairing([&](PairingWindow& window, int64_t) { window.release(conn_idx); return true; });
+     battery_gatt_disconnected(conn);
+     os_signal_disconnected(conn);
++    led_forward_disconnected(conn_idx);
+ 
+     discovery_started[conn_idx] = false;
+ 
+@@ -1289,7 +1291,7 @@ void interval_override_updated() {
+ }
+ 
+ void queue_out_report(uint16_t interface, uint8_t report_id, const uint8_t* buffer, uint8_t len) {
+-    // TODO
++    led_forward_queue(interface, report_id, buffer, len);
+ }
+ 
+ void queue_set_feature_report(uint16_t interface, uint8_t report_id, const uint8_t* buffer, uint8_t len) {
+@@ -1313,6 +1315,7 @@ int main() {
+     bt_init();
+     battery_gatt_init();
+     os_signal_init();
++    led_forward_init(hogps, CONFIG_BT_MAX_CONN);
+     CHK(settings_subsys_init());
+     CHK(settings_register(&our_settings_handlers));
+     settings_load();
+@@ -1384,6 +1387,7 @@ int main() {
+         while (!k_msgq_get(&descriptor_q, &incoming_descriptor, K_NO_WAIT)) {
+             LOG_HEXDUMP_DBG(incoming_descriptor.data, incoming_descriptor.size, "incoming_descriptor");
+             parse_descriptor(incoming_descriptor.vid, incoming_descriptor.pid, incoming_descriptor.data, incoming_descriptor.size, incoming_descriptor.conn_idx << 8, 0);
++            led_forward_descriptor_parsed(incoming_descriptor.conn_idx);
+         }
+ 
+         if (resume_pending) {

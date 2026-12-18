@@ -43,6 +43,8 @@ jobs:
             firmware/usb_host_os.cc
             firmware/os_signal*.h
             firmware/os_signal_gatt.cc
+            firmware/led_forward*.h
+            firmware/led_forward_gatt.cc
           if-no-files-found: error
       # The linked image, for checking what the build really contains (for
       # example that the USB host OS observer's linker wrap took effect). It is
