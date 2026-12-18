@@ -163,7 +163,10 @@ pristine. `-p`, `-v` and `--source` are accepted for build-script compatibility.
 
 The build fetches the pinned upstream source, applies the
 [reset-button patch](https://github.com/rafaelromao/universal-dongle/blob/main/firmware/patches/0001-reset-button-pairing.patch),
-and copies the [pairing policy](https://github.com/rafaelromao/universal-dongle/blob/main/firmware/pairing_window.h).
+then the battery-telemetry and [host OS observer](#host-os-observer-experimental)
+patches in order (`firmware/patches/`), and copies the
+[pairing policy](https://github.com/rafaelromao/universal-dongle/blob/main/firmware/pairing_window.h)
+and the other firmware sources next to upstream's `main.cc`.
 It compiles the upstream `nice_nano` target using an isolated toolchain,
 validates UF2 blocks and application flash addresses, then restores the
 upstream checkout. The last good artifact is only replaced after validation.
@@ -201,6 +204,50 @@ keyboard. Do not reset unrelated keyboards or Bluetooth profiles.
 | Single reset does not open enrollment | Check bootloader reset-reason behavior; use optional WebHID pairing |
 | Build finds an incomplete checkout or moved cache | Remove the indicated corrupted cache directory and rerun; preserve the good output UF2 |
 | Battery status missing | Check that the keyboard exposes standard BLE Battery Levels; see the battery guide above |
+
+## Host OS observer (experimental)
+
+The dongle sits between the keyboards and one computer, so it is the only
+place that can tell which operating system that computer runs. The firmware
+therefore watches how the USB host reads the dongle's string descriptors while
+it enumerates the dongle, and logs a guess. The rule is the USB one of the
+`zmk-os-detection` ZMK module (whose signatures follow
+[cormoran/zmk-feature-os-detection](https://github.com/cormoran/zmk-feature-os-detection)):
+macOS reads a string with a 2-byte probe and then re-reads it at the
+advertised length; Linux reads straight into a 255-byte buffer. Windows is not
+told apart from Linux.
+
+**The verdict is only logged.** Nothing is sent to any keyboard yet, and what
+the host is told never changes. The code is in `firmware/usb_host_os.cc`, hooked
+in by `firmware/patches/0003-usb-host-os-observer.patch`; the rule itself is
+`firmware/usb_host_os_classify.h`, which the compiled C++ tests run.
+
+What the log contains (the format, not a captured session):
+
+```text
+usb bus: Bus reset at 12345 ms (+37 ms since the last bus event)
+usb bus: VBUS removed at 15480 ms (+3135 ms since the last bus event)
+usb host os: probe=4 full=0 other=4 -> macos
+usb host os: bus down -> unknown
+```
+
+The bus lines show what a monitor's USB switch does when it changes computers:
+a bus reset only, or the 5 V supply dropping too. A new host is recognised by
+a pause of more than 500 ms between string requests; the guess is made 200 ms
+after the last request.
+
+To capture it, read the console UART of the nice!nano with a **3.3 V** USB-serial
+adapter: adapter RX to the dongle's `TX0` pad (P0.06, the pin the board's
+pinout calls D1), and the grounds joined. The speed is **921600 baud, 8N1**,
+set by the pinned upstream's `firmware-bluetooth/boards/nice_nano.overlay`
+(the board itself defaults to 115200, but the overlay overrides it). For
+example `picocom -b 921600 /dev/ttyUSB0`. Do not connect a 5 V adapter or its
+5 V line to the pad.
+
+Not yet verified on hardware: that the fingerprint holds on Zephyr's new USB
+device stack with real macOS and Linux hosts, and what the monitor's switch
+does on the bus. The log exists to answer both. A later firmware release is
+meant to pass the verdict on to the keyboards; this one does not.
 
 ## Scope and validation
 
