@@ -41,6 +41,8 @@ jobs:
             firmware/battery_gatt.cc
             firmware/usb_host_os*.h
             firmware/usb_host_os.cc
+            firmware/os_signal*.h
+            firmware/os_signal_gatt.cc
           if-no-files-found: error
       # The linked image, for checking what the build really contains (for
       # example that the USB host OS observer's linker wrap took effect). It is
