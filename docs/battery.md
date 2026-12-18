@@ -88,7 +88,9 @@ invalid usage. Watch recovers after unplug and reconnect.
 This optional plugin was developed for the Quickshell-based menubar used by
 Omarchy. Other Quickshell configurations and Linux distributions are not
 supported. Its manifest and QML were checked against the installed Omarchy
-shell; live desktop and hardware testing is pending.
+shell; live desktop and hardware testing is pending. See
+[quickshell/README.md](https://github.com/rafaelromao/universal-dongle/blob/main/quickshell/README.md)
+for a summary of its settings and files.
 
 From a checkout you intend to keep, run:
 
