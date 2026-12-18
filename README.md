@@ -324,6 +324,7 @@ usb bus: VBUS removed at 15480 ms (+3135 ms since the last bus event)
 usb host os: probe=4 full=0 other=4 -> macos
 usb host os: bus down -> unknown
 host OS macos -> signal 1
+host OS macos: flash code of 3 flash(es)
 conn 0: OS signal 1 written
 conn 1: OS signal 1 refused (ATT error 0x0e)
 conn 1: OS signal retried in 500 ms
