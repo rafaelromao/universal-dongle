@@ -38,16 +38,36 @@ cache_dir="$(cd "$cache_dir" && pwd)"
 artifact_dir="$(cd "$artifact_dir" && pwd)"
 artifact="$artifact_dir/universal-dongle.uf2"
 src="$cache_dir/source"
-patch="$firmware/patches/0001-reset-button-pairing.patch"
-header="$src/firmware-bluetooth/src/pairing_window.h"
+app_src="$src/firmware-bluetooth/src"
+# Applied in order on top of the pinned upstream, and reverted in reverse order.
+patches=("$firmware"/patches/*.patch)
+# Our own sources, copied next to upstream's main.cc for the build only.
+sources=(pairing_window.h battery_telemetry.h battery_discovery.h battery_gatt.h battery_gatt.cc)
 tmp="$(mktemp "$artifact_dir/.universal-dongle.XXXXXXXX")"
-patched=false
+applied=()
+copied=false
+
+remove_sources() {
+    local file
+    for file in "${sources[@]}"; do
+        rm -f "$app_src/$file"
+    done
+}
+
+revert_patches() {
+    local i
+    for (( i = ${#applied[@]} - 1; i >= 0; i-- )); do
+        git -C "$src" apply --reverse "${applied[i]}"
+    done
+    applied=()
+}
+
 cleanup() {
     rm -f "$tmp"
-    if [[ "$patched" == true ]]; then
-        rm -f "$header"
-        git -C "$src" apply --reverse "$patch"
+    if [[ "$copied" == true ]]; then
+        remove_sources
     fi
+    revert_patches
 }
 trap cleanup EXIT
 
@@ -66,19 +86,40 @@ if [[ "$(git -C "$src" rev-parse HEAD)" != "$UPSTREAM_COMMIT" ]]; then
     echo "Unexpected source revision in $src; remove it and retry." >&2
     exit 1
 fi
-# Recover our own interrupted build, but never reset unrelated tracked edits.
-if git -C "$src" apply --reverse --check "$patch" >/dev/null 2>&1; then
-    git -C "$src" apply --reverse "$patch"
-    rm -f "$header"
-fi
-if [[ -n "$(git -C "$src" status --porcelain --untracked-files=no)" || -e "$header" ]]; then
+# Recover our own interrupted build, but never reset unrelated tracked edits:
+# revert whichever of our patches are still applied, last first.
+interrupted=false
+for (( i = ${#patches[@]} - 1; i >= 0; i-- )); do
+    if git -C "$src" apply --reverse --check "${patches[i]}" >/dev/null 2>&1; then
+        git -C "$src" apply --reverse "${patches[i]}"
+        interrupted=true
+    fi
+done
+for file in "${sources[@]}"; do
+    if [[ -e "$app_src/$file" || -L "$app_src/$file" ]]; then
+        if [[ "$interrupted" == true && ! -L "$app_src/$file" ]] &&
+            [[ -z "$(git -C "$src" ls-files "firmware-bluetooth/src/$file")" ]] &&
+            cmp -s "$firmware/$file" "$app_src/$file"; then
+            rm -f "$app_src/$file"
+        else
+            echo "Unexpected source file: $app_src/$file" >&2
+            exit 1
+        fi
+    fi
+done
+if [[ -n "$(git -C "$src" status --porcelain --untracked-files=no)" ]]; then
     echo "Unexpected changes in $src; remove the cache and retry." >&2
     exit 1
 fi
-git -C "$src" apply --check "$patch"
-git -C "$src" apply "$patch"
-patched=true
-cp "$firmware/pairing_window.h" "$header"
+for patch in "${patches[@]}"; do
+    git -C "$src" apply --check "$patch"
+    git -C "$src" apply "$patch"
+    applied+=("$patch")
+done
+copied=true
+for file in "${sources[@]}"; do
+    cp "$firmware/$file" "$app_src/$file"
+done
 
 built="$src/firmware-bluetooth/artifacts/$UPSTREAM_ASSET"
 rm -f "$built"

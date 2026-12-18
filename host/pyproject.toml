@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "universal-dongle"
+dynamic = ["version"]
+description = "Host tools for Universal Dongle: battery telemetry of the BLE keyboards connected to it"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.8"
+dependencies = []
+classifiers = ["Operating System :: POSIX :: Linux", "Programming Language :: Python :: 3"]
+
+[project.scripts]
+universal-dongle = "universal_dongle.cli:main"
+
+[tool.setuptools]
+packages = ["universal_dongle"]
+
+[tool.setuptools.dynamic]
+version = { attr = "universal_dongle.__version__" }

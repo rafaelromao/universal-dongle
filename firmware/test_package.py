@@ -10,6 +10,9 @@ import unittest
 from test_verify_uf2 import block
 
 ROOT = Path(__file__).resolve().parents[1]
+# Copied by build.sh next to upstream's main.cc for the build only.
+SOURCES = ["pairing_window.h", "battery_telemetry.h", "battery_discovery.h", "battery_gatt.h", "battery_gatt.cc"]
+PATCHES = ["0001-reset-button-pairing.patch", "0002-battery-telemetry.patch"]
 
 
 class PackageTest(unittest.TestCase):
@@ -22,10 +25,11 @@ class PackageTest(unittest.TestCase):
         (self.firmware / "patches").mkdir()
         (self.root / "scripts").mkdir()
         shutil.copy2(ROOT / "build.sh", self.root / "build.sh")
-        for file in ["verify_uf2.py", "pairing_window.h"]:
+        for file in ["verify_uf2.py", *SOURCES]:
             shutil.copy2(ROOT / "firmware" / file, self.firmware)
-        # Build a tiny upstream fixture. The real script must apply a real Git
-        # patch and copy the header before invoking the fake in-container compiler.
+        # Build a tiny upstream fixture. The real script must apply the real Git
+        # patches in order and copy our sources before invoking the fake
+        # in-container compiler.
         upstream = self.root / "upstream.git"
         upstream.mkdir()
         (upstream / "firmware-bluetooth/src").mkdir(parents=True)
@@ -36,10 +40,15 @@ class PackageTest(unittest.TestCase):
         self.git(upstream, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                  "commit", "-qm", "fixture")
         sha = self.git(upstream, "rev-parse", "HEAD").strip()
-        source.write_text("patched\n")
-        patch = self.git(upstream, "diff", "--binary", "HEAD")
-        (self.firmware / "patches/0001-reset-button-pairing.patch").write_text(patch)
-        self.git(upstream, "restore", "firmware-bluetooth/src/main.cc")
+        # The second patch only applies on top of the first.
+        for patch, text in zip(PATCHES, ["patched\n", "patched\ntelemetry\n"]):
+            source.write_text(text)
+            self.git(upstream, "add", ".")
+            diff = self.git(upstream, "diff", "--binary", "--cached")
+            (self.firmware / "patches" / patch).write_text(diff)
+            self.git(upstream, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                     "commit", "-qm", patch)
+        self.git(upstream, "reset", "-q", "--hard", sha)
         (self.firmware / "upstream.env").write_text(
             f"UPSTREAM_REPO={self.root / 'upstream'}\n"
             f"UPSTREAM_COMMIT={sha}\n"
@@ -54,8 +63,8 @@ class PackageTest(unittest.TestCase):
         helper.write_text(
             '#!/bin/bash\nset -euo pipefail\n'
             'cd "$1"\n'
-            'grep -qx patched src/main.cc\n'
-            'test -f src/pairing_window.h\n'
+            'diff -u <(printf "patched\\ntelemetry\\n") src/main.cc\n'
+            + "".join(f'test -f src/{file}\n' for file in SOURCES) +
             'mkdir -p artifacts\n'
             'cp "$UF2_FIXTURE" artifacts/remapper_nice_nano.uf2\n'
         )
@@ -86,7 +95,8 @@ class PackageTest(unittest.TestCase):
 
     def assert_clean_source(self):
         self.assertEqual(self.git(self.source, "status", "--porcelain", "--untracked-files=no"), "")
-        self.assertFalse((self.source / "firmware-bluetooth/src/pairing_window.h").exists())
+        for file in SOURCES:
+            self.assertFalse((self.source / "firmware-bluetooth/src" / file).exists(), file)
 
     def test_build_entrypoint_publishes_patched_image_and_reuses_cache(self):
         for args in [(), ("-p", "-v"), ("--source",)]:
@@ -116,6 +126,34 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(self.artifact.read_bytes(), self.data)
         self.assertEqual(list(self.artifact.parent.iterdir()), [self.artifact])
         self.assert_clean_source()
+
+    def test_recovers_an_interrupted_build(self):
+        self.assertEqual(self.run_target().returncode, 0)
+        # Left behind with every patch applied, or only the first one.
+        for count in (len(PATCHES), 1):
+            for patch in PATCHES[:count]:
+                self.git(self.source, "apply", str(self.firmware / "patches" / patch))
+            for file in SOURCES:
+                shutil.copy2(self.firmware / file, self.source / "firmware-bluetooth/src" / file)
+            result = self.run_target()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assert_clean_source()
+
+    def test_refuses_unrelated_changes_in_the_cache(self):
+        self.assertEqual(self.run_target().returncode, 0)
+        (self.source / "firmware-bluetooth/src/main.cc").write_text("someone else's edit\n")
+        result = self.run_target()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unexpected changes", result.stderr)
+
+    def test_preserves_unrelated_file_at_copy_destination(self):
+        self.assertEqual(self.run_target().returncode, 0)
+        path = self.source / "firmware-bluetooth/src/battery_gatt.cc"
+        path.write_text("unrelated local work\n")
+        result = self.run_target()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unexpected source file", result.stderr)
+        self.assertEqual(path.read_text(), "unrelated local work\n")
 
     def test_unknown_option_rejected(self):
         self.assertEqual(self.run_target("--invalid").returncode, 2)

@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "status": "ok",
+  "message": null,
+  "time": 1800000000,
+  "dongles": [
+    {
+      "path": "/dev/hidraw7",
+      "status": "ok",
+      "message": null,
+      "protocol_version": 1,
+      "boot_id": "a1b2c3d4",
+      "generation": 19,
+      "consistent": true
+    }
+  ],
+  "devices": [
+    {
+      "dongle": 0,
+      "slot": 0,
+      "id": "12c8fc8d",
+      "name": "Example Split",
+      "reported_name": "Example Split",
+      "connected": true,
+      "state": "connected",
+      "discovered": true,
+      "since_s": 90,
+      "sources": [
+        {
+          "key": "central",
+          "kind": "central",
+          "label": "Central",
+          "side": null,
+          "level": 85,
+          "state": "valid",
+          "age_s": 80,
+          "notifying": true,
+          "polled": false,
+          "description": null
+        },
+        {
+          "key": "peripheral-0",
+          "kind": "peripheral",
+          "label": "Peripheral 0",
+          "side": null,
+          "level": 62,
+          "state": "valid",
+          "age_s": 70,
+          "notifying": true,
+          "polled": false,
+          "description": "Peripheral 0"
+        }
+      ]
+    },
+    {
+      "dongle": 0,
+      "slot": 1,
+      "id": "b61eecaa",
+      "name": "Example Board",
+      "reported_name": "Example Board",
+      "connected": false,
+      "state": "disconnected",
+      "discovered": true,
+      "since_s": 60,
+      "sources": [
+        {
+          "key": "battery",
+          "kind": "unspecified",
+          "label": "Battery",
+          "side": null,
+          "level": 40,
+          "state": "stale",
+          "age_s": 88,
+          "notifying": false,
+          "polled": false,
+          "description": null
+        }
+      ]
+    },
+    {
+      "dongle": 0,
+      "slot": 2,
+      "id": "1f4177b4",
+      "name": "Mouse",
+      "reported_name": "Mouse",
+      "connected": true,
+      "state": "connected",
+      "discovered": true,
+      "since_s": 85,
+      "sources": []
+    }
+  ]
+}

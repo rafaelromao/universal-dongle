@@ -123,6 +123,9 @@ does not. Do not clear all bonds just to add another keyboard.
 
 ## Build from source
 
+For keyboard battery levels, see the [optional Linux CLI and Omarchy
+plugin](docs/battery.md) and the [USB telemetry protocol](docs/telemetry-protocol.md).
+
 ### Standalone Linux build
 
 Clone this repository. On Debian/Ubuntu, install the common build prerequisites:
@@ -197,7 +200,7 @@ keyboard. Do not reset unrelated keyboards or Bluetooth profiles.
 | No new pairing after a minute | Expected: open a new window with reset |
 | Single reset does not open enrollment | Check bootloader reset-reason behavior; use optional WebHID pairing |
 | Build finds an incomplete checkout or moved cache | Remove the indicated corrupted cache directory and rerun; preserve the good output UF2 |
-| Proprietary service or battery status missing | Only standard HID bridging is in scope |
+| Battery status missing | Check that the keyboard exposes standard BLE Battery Levels; see the battery guide above |
 
 ## Scope and validation
 
@@ -210,7 +213,7 @@ keyboard. Do not reset unrelated keyboards or Bluetooth profiles.
   split protocol. Standalone central battery use remains typical BLE central
   power consumption.
 - USB CDC-ACM (ZMK Layer HUD), proprietary BLE services, host-to-keyboard
-  feature/output reports, battery telemetry, ZMK Studio, lock indicators and
+  feature/output reports, ZMK Studio, lock indicators and
   host OS detection are not guaranteed to be forwarded. Bluetooth Classic
   and boot-protocol keyboard mode are unsupported.
 - Explicit enrollment limits accidental bonding but is not proof of physical

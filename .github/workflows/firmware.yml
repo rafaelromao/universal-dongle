@@ -35,6 +35,8 @@ jobs:
             LICENSE
             firmware/LICENSE.hid-remapper
             firmware/upstream.env
-            firmware/patches/0001-reset-button-pairing.patch
+            firmware/patches/*.patch
             firmware/pairing_window.h
+            firmware/battery_*.h
+            firmware/battery_gatt.cc
           if-no-files-found: error
