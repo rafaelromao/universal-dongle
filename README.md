@@ -163,7 +163,7 @@ pristine. `-p`, `-v` and `--source` are accepted for build-script compatibility.
 
 The build fetches the pinned upstream source, applies the
 [reset-button patch](https://github.com/rafaelromao/universal-dongle/blob/main/firmware/patches/0001-reset-button-pairing.patch),
-then the battery-telemetry and [host OS observer](#host-os-observer-experimental)
+then the battery-telemetry patch and the [host OS observer and signal](#host-os-observer-and-signal-experimental)
 patches in order (`firmware/patches/`), and copies the
 [pairing policy](https://github.com/rafaelromao/universal-dongle/blob/main/firmware/pairing_window.h)
 and the other firmware sources next to upstream's `main.cc`.
@@ -205,22 +205,67 @@ keyboard. Do not reset unrelated keyboards or Bluetooth profiles.
 | Build finds an incomplete checkout or moved cache | Remove the indicated corrupted cache directory and rerun; preserve the good output UF2 |
 | Battery status missing | Check that the keyboard exposes standard BLE Battery Levels; see the battery guide above |
 
-## Host OS observer (experimental)
+## Host OS observer and signal (experimental)
 
 The dongle sits between the keyboards and one computer, so it is the only
-place that can tell which operating system that computer runs. The firmware
-therefore watches how the USB host reads the dongle's string descriptors while
-it enumerates the dongle, and logs a guess. The rule is the USB one of the
-`zmk-os-detection` ZMK module (whose signatures follow
-[cormoran/zmk-feature-os-detection](https://github.com/cormoran/zmk-feature-os-detection)):
-macOS reads a string with a 2-byte probe and then re-reads it at the
-advertised length; Linux reads straight into a 255-byte buffer. Windows is not
-told apart from Linux.
+place that can tell which operating system that computer runs. A keyboard
+cannot: over Bluetooth it only sees the dongle, which looks the same whichever
+computer is plugged in. So the firmware does two things:
 
-**The verdict is only logged.** Nothing is sent to any keyboard yet, and what
-the host is told never changes. The code is in `firmware/usb_host_os.cc`, hooked
-in by `firmware/patches/0003-usb-host-os-observer.patch`; the rule itself is
-`firmware/usb_host_os_classify.h`, which the compiled C++ tests run.
+1. **Observes** the USB host: it watches how the host reads the dongle's
+   string descriptors while it enumerates the dongle, and logs a guess. The
+   rule is the USB one of the `zmk-os-detection` ZMK module (whose signatures
+   follow [cormoran/zmk-feature-os-detection](https://github.com/cormoran/zmk-feature-os-detection)):
+   macOS reads a string with a 2-byte probe and then re-reads it at the
+   advertised length; Linux reads straight into a 255-byte buffer. Windows is
+   not told apart from Linux. What the host is told never changes. The code is
+   in `firmware/usb_host_os.cc`, hooked in by
+   `firmware/patches/0003-usb-host-os-observer.patch`; the rule itself is
+   `firmware/usb_host_os_classify.h`, which the compiled C++ tests run.
+2. **Signals** the verdict to the keyboards, the part added by
+   `firmware/patches/0004-os-signal-writer.patch`.
+
+### The signal
+
+**What is sent.** One byte, the host OS, written with response to a vendor
+GATT characteristic: `0` unknown, `1` macOS, `2` Linux. These are the values
+of the keyboard module's `enum zmk_os`; the dongle's own enum is numbered
+differently, so one small function (`firmware/os_signal.h`, `wire_value`)
+translates, and the compiled C++ tests pin every value both ways.
+
+| | |
+| --- | --- |
+| Service UUID | `a559f391-f76f-470c-a6de-210f097cec9e` |
+| Characteristic UUID | `7a6c1df8-25a8-484a-b459-8fde245f5868` |
+| Value | exactly one byte: `0` unknown, `1` macOS, `2` Linux |
+
+This is version 1 of the protocol that the
+[`zmk-os-detection`](https://github.com/rafaelromao/zmk-os-detection) module
+implements on the keyboard (see "Behind a receiver: the signal" in its README).
+
+**To whom.** To every connected BLE keyboard whose GATT database has that
+service. After HID setup, the dongle looks for the service by UUID with its own
+GATT requests (not the discovery manager HID setup uses, so it cannot hold up
+another keyboard). A keyboard without the service, a mouse, or any other
+device is left alone, without a message above debug level.
+
+**When.** On every connect, and whenever the verdict changes, *including to
+unknown*; the dongle does not decide for the keyboard what unknown means.
+
+**Refusals.** A keyboard refuses the write with ATT error `0x0E` (Unlikely
+Error) until it has put the dongle in one of its profiles. The dongle then
+retries up to 5 more times, after 0.5, 1, 2, 4 and 8 s, and then stops
+until the verdict changes or the keyboard reconnects. A refusal that cannot
+pass (invalid length, value, offset or permission) is not retried; the keyboard
+then speaks another version of the protocol. A change of verdict while waiting
+writes at once with a fresh set of attempts.
+
+Not yet verified on hardware: that the fingerprint holds on Zephyr's new USB
+device stack with real macOS and Linux hosts, what the monitor's switch does on
+the bus, and that a keyboard accepts the write. Everything above is read from
+source and covered by host-side tests of the rules, not by a keyboard.
+
+### The log
 
 What the log contains, as the message text (the format, not a captured
 session; Zephyr puts its own timestamp, level, module and function name in
@@ -231,6 +276,10 @@ usb bus: Bus reset at 12345 ms (+37 ms since the last bus event)
 usb bus: VBUS removed at 15480 ms (+3135 ms since the last bus event)
 usb host os: probe=4 full=0 other=4 -> macos
 usb host os: bus down -> unknown
+host OS macos -> signal 1
+conn 0: OS signal 1 written
+conn 1: OS signal 1 refused (ATT error 0x0e)
+conn 1: OS signal retried in 500 ms
 ```
 
 The bus lines show what a monitor's USB switch does when it changes computers:
@@ -246,11 +295,6 @@ set by the pinned upstream's `firmware-bluetooth/boards/nice_nano.overlay`
 example `picocom -b 921600 /dev/ttyUSB0`. Do not connect a 5 V adapter or its
 5 V line to the pad.
 
-Not yet verified on hardware: that the fingerprint holds on Zephyr's new USB
-device stack with real macOS and Linux hosts, and what the monitor's switch
-does on the bus. The log exists to answer both. A later firmware release is
-meant to pass the verdict on to the keyboards; this one does not.
-
 ## Scope and validation
 
 - The maintainer has successfully tested operation with **four ZMK keyboards**
@@ -262,9 +306,10 @@ meant to pass the verdict on to the keyboards; this one does not.
   split protocol. Standalone central battery use remains typical BLE central
   power consumption.
 - USB CDC-ACM (ZMK Layer HUD), proprietary BLE services, host-to-keyboard
-  feature/output reports, ZMK Studio, lock indicators and
-  host OS detection are not guaranteed to be forwarded. Bluetooth Classic
-  and boot-protocol keyboard mode are unsupported.
+  feature and output reports, ZMK Studio and lock indicators are not
+  guaranteed to be forwarded. The one exception is the host OS, which the
+  dongle [writes to keyboards that have the OS signal service](#the-signal).
+  Bluetooth Classic and boot-protocol keyboard mode are unsupported.
 - Explicit enrollment limits accidental bonding but is not proof of physical
   proximity or device identity. Keep unrelated advertising devices away
   during enrollment.
