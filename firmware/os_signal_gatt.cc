@@ -168,6 +168,8 @@ void run(uint8_t idx, Action action) {
                 break;
             }
             case Op::WRITE:
+                // One line per attempt, then one for its result (on_write).
+                LOG_INF("conn %d: OS signal %u: writing to handle 0x%04x", idx, action.value, action.handle);
                 s.value = action.value;
                 memset(&s.write, 0, sizeof(s.write));
                 s.write.func = on_write;

@@ -120,6 +120,11 @@ class OsSignalSourcesTest(unittest.TestCase):
         self.assertNotIn("bt_hogp", self.glue)
         self.assertIn("s.write.length = 1;", self.glue)
 
+    def test_every_attempt_and_result_is_logged(self):
+        self.assertIn('LOG_INF("conn %d: OS signal %u: writing to handle', self.glue)
+        self.assertIn('LOG_INF("conn %d: OS signal %u written"', self.glue)
+        self.assertIn('LOG_INF("conn %d: OS signal %u refused (ATT error 0x%02x)"', self.glue)
+
     def test_it_never_blocks_on_the_stack(self):
         # The only wait is the mutex that serializes the links.
         self.assertEqual(self.glue.count("K_FOREVER"), 1)
