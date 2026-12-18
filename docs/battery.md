@@ -87,8 +87,10 @@ invalid usage. Watch recovers after unplug and reconnect.
 
 This optional plugin was developed for the Quickshell-based menubar used by
 Omarchy. Other Quickshell configurations and Linux distributions are not
-supported. Its manifest and QML were checked against the installed Omarchy
-shell; live desktop and hardware testing is pending.
+supported. It has been tested on an Omarchy desktop with the receiver and
+its keyboards. See
+[quickshell/README.md](https://github.com/rafaelromao/universal-dongle/blob/main/quickshell/README.md)
+for a summary of its settings and files.
 
 From a checkout you intend to keep, run:
 
@@ -125,18 +127,3 @@ may have no battery service or may report only its own battery.
 
 Remove the widget with `omarchy-plugin-remove rafaelromao.universal-dongle`.
 The CLI and its configuration are independent of the plugin.
-
-## Manual validation pending
-
-Build with `./init.sh` or download the PR firmware artifact. With approval,
-double-press the receiver's reset and copy only `universal-dongle.uf2` to its
-UF2 volume. Keep the previous image for rollback; no settings-reset image
-is needed for a receiver already running Universal Dongle. Update keyboard
-firmware only if its host-facing build lacks battery reporting.
-
-Run `universal-dongle battery --watch --json`, wake all five keyboards, and
-compare each available source against the keyboard's reported BLE readings.
-Check notification propagation, sleep/wake, individual keyboard reconnect,
-USB removal/reconnect, host suspend/resume, and bar restart. Confirm typing,
-pairing, and WebHID configuration during monitoring; check latency and
-resource use under simultaneous input. This checklist is pending.
