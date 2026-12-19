@@ -167,9 +167,14 @@ public:
     }
 
     // The verdict changed (including to unknown). Written again as soon as
-    // nothing else is in flight; a keyboard that gave up, or that is still
-    // being waited on, gets a fresh set of attempts.
+    // nothing else is in flight. A new value gets a fresh set of attempts in
+    // every state: were a change that arrives while a write or a discovery is
+    // in flight charged to the old budget, a failure of the last attempt would
+    // give up with the new value never sent.
     Action verdict_changed(uint8_t wire) {
+        if (wire != desired_) {
+            retry_.reset();
+        }
         desired_ = wire;
         switch (state_) {
             case State::READY:

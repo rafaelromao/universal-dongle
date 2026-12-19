@@ -288,6 +288,50 @@ void the_retry_writes_the_latest_verdict() {
     assert(a.op == Op::WRITE && a.value == kWireMacos);
 }
 
+// Refuse the write until only the last attempt of the budget is left in flight.
+void refuse_until_the_last_attempt(Harness& h) {
+    for (uint8_t i = 1; i < Retry::kMaxAttempts; i++) {
+        assert(h.link.write_done(kAttUnlikely).op == Op::WAIT);
+        assert(h.link.retry_timer().op == Op::WRITE);
+    }
+}
+
+void a_change_during_the_last_attempt_is_not_lost() {
+    Harness h;
+    h.connect(kWireLinux);
+    refuse_until_the_last_attempt(h);
+    assert(h.link.verdict_changed(kWireMacos).op == Op::NONE);  // one write at a time
+    Action a = h.link.write_done(kAttUnlikely);
+    assert(!h.link.gave_up());
+    assert(a.op == Op::WAIT && a.delay_ms == 500);  // a new value, a new budget
+    a = h.link.retry_timer();
+    assert(a.op == Op::WRITE && a.value == kWireMacos);
+    assert(h.link.write_done(0).op == Op::NONE);
+    assert(h.link.in_sync());
+}
+
+void a_change_during_the_last_discovery_attempt_is_not_lost() {
+    Link link;
+    link.start(kWireLinux);
+    for (uint8_t i = 1; i < Retry::kMaxAttempts; i++) {
+        assert(link.start_failed(true).op == Op::WAIT);
+        assert(link.retry_timer().op == Op::DISCOVER_SERVICE);
+    }
+    assert(link.verdict_changed(kWireMacos).op == Op::NONE);
+    Action a = link.start_failed(true);
+    assert(!link.gave_up());
+    assert(a.op == Op::WAIT && a.delay_ms == 500);
+}
+
+void the_same_verdict_again_does_not_refill_the_budget() {
+    Harness h;
+    h.connect(kWireLinux);
+    refuse_until_the_last_attempt(h);
+    assert(h.link.verdict_changed(kWireLinux).op == Op::NONE);
+    assert(h.link.write_done(kAttUnlikely).op == Op::NONE);
+    assert(h.link.gave_up());
+}
+
 void a_verdict_change_while_waiting_writes_at_once_with_a_fresh_budget() {
     Harness h;
     h.connect(kWireLinux);
@@ -480,6 +524,9 @@ int main() {
     a_change_back_during_a_write_is_not_written_twice();
     a_refusal_before_the_profile_exists_is_retried_with_a_delay();
     the_retry_writes_the_latest_verdict();
+    a_change_during_the_last_attempt_is_not_lost();
+    a_change_during_the_last_discovery_attempt_is_not_lost();
+    the_same_verdict_again_does_not_refill_the_budget();
     a_verdict_change_while_waiting_writes_at_once_with_a_fresh_budget();
     it_gives_up_after_the_budget_and_stays_quiet();
     a_verdict_change_after_giving_up_starts_over();
