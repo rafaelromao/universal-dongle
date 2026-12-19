@@ -123,6 +123,8 @@ does not. Do not clear all bonds just to add another keyboard.
 
 ## Build from source
 
+For the opt-in Rommana Layer HUD pilot, see [experimental HUD relay](docs/hud-relay.md).
+
 For keyboard battery levels, see the [optional Linux CLI and Omarchy
 plugin](docs/battery.md), the [Omarchy battery widget README](https://github.com/rafaelromao/universal-dongle/blob/main/quickshell/README.md),
 and the [USB telemetry protocol](docs/telemetry-protocol.md).

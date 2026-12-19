@@ -11,11 +11,12 @@ artifact_dir="${UNIVERSAL_DONGLE_ARTIFACT_DIR:-$root/build/artifacts}"
 
 usage() {
     cat <<'HELP'
-Usage: ./build.sh [-p] [-v] [--source]
+Usage: ./build.sh [-p] [-v] [--source] [--hud-relay]
 Build the patched nRF52840 SuperMini receiver from pinned upstream source.
 Run on Linux with the documented build dependencies (or in the build container).
   -p, -v          Accepted for consistency; upstream always builds pristine and verbose.
   --source        Alias for the default source build.
+  --hud-relay     Experimental single-source ZMK Layer HUD via USB CDC.
   -h, --help      Show this help.
 Default output: build/artifacts/universal-dongle.uf2
 Set UNIVERSAL_DONGLE_BUILD_DIR and UNIVERSAL_DONGLE_ARTIFACT_DIR to override
@@ -23,9 +24,11 @@ the cache and artifact directories.
 HELP
 }
 
+hud_relay=false
 while (( $# > 0 )); do
     case "$1" in
         --source|-p|-v) ;;
+        --hud-relay) hud_relay=true ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
     esac
@@ -46,6 +49,14 @@ sources=(pairing_window.h battery_telemetry.h battery_discovery.h battery_gatt.h
     usb_host_os_classify.h usb_host_os_callbacks.h usb_host_os.h usb_host_os.cc
     os_signal.h os_signal_gatt.h os_signal_gatt.cc
     led_forward.h led_forward_gatt.h led_forward_gatt.cc)
+optional_patch="$firmware/optional/hud-relay.patch"
+all_sources=("${sources[@]}" hud_relay.h hud_relay_zephyr.h hud_relay_zephyr.cc)
+all_patches=("${patches[@]}" "$optional_patch")
+if [[ "$hud_relay" == true ]]; then
+    artifact="$artifact_dir/universal-dongle-hud-relay.uf2"
+    sources=("${all_sources[@]}")
+    patches=("${all_patches[@]}")
+fi
 tmp="$(mktemp "$artifact_dir/.universal-dongle.XXXXXXXX")"
 applied=()
 copied=false
@@ -92,13 +103,13 @@ fi
 # Recover our own interrupted build, but never reset unrelated tracked edits:
 # revert whichever of our patches are still applied, last first.
 interrupted=false
-for (( i = ${#patches[@]} - 1; i >= 0; i-- )); do
-    if git -C "$src" apply --reverse --check "${patches[i]}" >/dev/null 2>&1; then
-        git -C "$src" apply --reverse "${patches[i]}"
+for (( i = ${#all_patches[@]} - 1; i >= 0; i-- )); do
+    if git -C "$src" apply --reverse --check "${all_patches[i]}" >/dev/null 2>&1; then
+        git -C "$src" apply --reverse "${all_patches[i]}"
         interrupted=true
     fi
 done
-for file in "${sources[@]}"; do
+for file in "${all_sources[@]}"; do
     if [[ -e "$app_src/$file" || -L "$app_src/$file" ]]; then
         if [[ "$interrupted" == true && ! -L "$app_src/$file" ]] &&
             [[ -z "$(git -C "$src" ls-files "firmware-bluetooth/src/$file")" ]] &&

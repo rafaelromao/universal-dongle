@@ -15,6 +15,7 @@ SOURCES = ["pairing_window.h", "battery_telemetry.h", "battery_discovery.h", "ba
            "usb_host_os_classify.h", "usb_host_os_callbacks.h", "usb_host_os.h", "usb_host_os.cc",
            "os_signal.h", "os_signal_gatt.h", "os_signal_gatt.cc",
            "led_forward.h", "led_forward_gatt.h", "led_forward_gatt.cc"]
+HUD_SOURCES = ["hud_relay.h", "hud_relay_zephyr.h", "hud_relay_zephyr.cc"]
 PATCHES = ["0001-reset-button-pairing.patch", "0002-battery-telemetry.patch",
            "0003-usb-host-os-observer.patch", "0004-os-signal-writer.patch",
            "0005-keyboard-led-forwarding.patch", "0007-consumer-keys.patch"]
@@ -28,9 +29,10 @@ class PackageTest(unittest.TestCase):
         self.firmware = self.root / "firmware"
         self.firmware.mkdir(parents=True)
         (self.firmware / "patches").mkdir()
+        (self.firmware / "optional").mkdir()
         (self.root / "scripts").mkdir()
         shutil.copy2(ROOT / "build.sh", self.root / "build.sh")
-        for file in ["verify_uf2.py", *SOURCES]:
+        for file in ["verify_uf2.py", *SOURCES, *HUD_SOURCES]:
             shutil.copy2(ROOT / "firmware" / file, self.firmware)
         # Build a tiny upstream fixture. The real script must apply the real Git
         # patches in order and copy our sources before invoking the fake
@@ -56,6 +58,9 @@ class PackageTest(unittest.TestCase):
             (self.firmware / "patches" / patch).write_text(diff)
             self.git(upstream, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                      "commit", "-qm", patch)
+        source.write_text(source.read_text() + "hud relay\n")
+        self.git(upstream, "add", ".")
+        (self.firmware / "optional/hud-relay.patch").write_text(self.git(upstream, "diff", "--cached"))
         self.git(upstream, "reset", "-q", "--hard", sha)
         (self.firmware / "upstream.env").write_text(
             f"UPSTREAM_REPO={self.root / 'upstream'}\n"
@@ -71,8 +76,16 @@ class PackageTest(unittest.TestCase):
         helper.write_text(
             '#!/bin/bash\nset -euo pipefail\n'
             'cd "$1"\n'
-            'diff -u <(printf "patched\\ntelemetry\\nobserver\\nsignal\\nleds\\nkeys\\n") src/main.cc\n'
+            'sed "/^hud relay$/d" src/main.cc | '
+            'diff -u <(printf "patched\\ntelemetry\\nobserver\\nsignal\\nleds\\nkeys\\n") -\n'
             + "".join(f'test -f src/{file}\n' for file in SOURCES) +
+            'if [[ "${EXPECT_HUD_RELAY:-}" == 1 ]]; then\n'
+            '  grep -qx "hud relay" src/main.cc\n'
+            + "".join(f'test -f src/{file}\n' for file in HUD_SOURCES) +
+            'else\n'
+            '  ! grep -qx "hud relay" src/main.cc\n'
+            + "".join(f'test ! -e src/{file}\n' for file in HUD_SOURCES) +
+            'fi\n'
             'mkdir -p artifacts\n'
             'cp "$UF2_FIXTURE" artifacts/remapper_nice_nano.uf2\n'
         )
@@ -103,7 +116,7 @@ class PackageTest(unittest.TestCase):
 
     def assert_clean_source(self):
         self.assertEqual(self.git(self.source, "status", "--porcelain", "--untracked-files=no"), "")
-        for file in SOURCES:
+        for file in [*SOURCES, *HUD_SOURCES]:
             self.assertFalse((self.source / "firmware-bluetooth/src" / file).exists(), file)
 
     def test_build_entrypoint_publishes_patched_image_and_reuses_cache(self):
@@ -112,6 +125,24 @@ class PackageTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(self.artifact.read_bytes(), self.data)
             self.assert_clean_source()
+
+    def test_hud_variant_publishes_separately_and_reuses_normal_cache(self):
+        result = self.run_target("--hud-relay", env=dict(self.env, EXPECT_HUD_RELAY="1"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        experimental = self.artifact.with_name("universal-dongle-hud-relay.uf2")
+        self.assertEqual(experimental.read_bytes(), self.data)
+        self.assertFalse(self.artifact.exists())
+        self.assert_clean_source()
+        for patch in [*(self.firmware / "patches" / p for p in PATCHES),
+                      self.firmware / "optional/hud-relay.patch"]:
+            self.git(self.source, "apply", str(patch))
+        for file in [*SOURCES, *HUD_SOURCES]:
+            shutil.copy2(self.firmware / file, self.source / "firmware-bluetooth/src" / file)
+        result = self.run_target()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.artifact.read_bytes(), self.data)
+        self.assertEqual(experimental.read_bytes(), self.data)
+        self.assert_clean_source()
 
     def test_external_cache_and_artifact_paths(self):
         cache = self.root / "consumer build" / "universal-dongle"

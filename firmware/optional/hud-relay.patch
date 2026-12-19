@@ -1,0 +1,72 @@
+diff --git a/firmware-bluetooth/CMakeLists.txt b/firmware-bluetooth/CMakeLists.txt
+index a1d64ea..469785f 100644
+--- a/firmware-bluetooth/CMakeLists.txt
++++ b/firmware-bluetooth/CMakeLists.txt
+@@ -16,2 +16,3 @@ target_sources(app PRIVATE
+     src/battery_gatt.cc
++    src/hud_relay_zephyr.cc
+     src/led_forward_gatt.cc
+diff --git a/firmware-bluetooth/boards/nice_nano.overlay b/firmware-bluetooth/boards/nice_nano.overlay
+index 0a8e66e..342ed42 100644
+--- a/firmware-bluetooth/boards/nice_nano.overlay
++++ b/firmware-bluetooth/boards/nice_nano.overlay
+@@ -38 +38,7 @@
+ };
++
++&zephyr_udc0 {
++	hud_cdc: hud_cdc {
++		compatible = "zephyr,cdc-acm-uart";
++	};
++};
+diff --git a/firmware-bluetooth/prj.conf b/firmware-bluetooth/prj.conf
+index 574a857..0e7db53 100644
+--- a/firmware-bluetooth/prj.conf
++++ b/firmware-bluetooth/prj.conf
+@@ -72 +72,4 @@ CONFIG_USBD_MAX_UDC_MSG=64
+ CONFIG_UDC_BUF_POOL_SIZE=4096
++
++CONFIG_USBD_CDC_ACM_CLASS=y
++CONFIG_UART_LINE_CTRL=y
+diff --git a/firmware-bluetooth/src/main.cc b/firmware-bluetooth/src/main.cc
+index 7b81af2..432eb80 100644
+--- a/firmware-bluetooth/src/main.cc
++++ b/firmware-bluetooth/src/main.cc
+@@ -26,2 +26,3 @@
+ #include "battery_gatt.h"
++#include "hud_relay_zephyr.h"
+ #include "config.h"
+@@ -673,2 +674,3 @@ static void disconnected(struct bt_conn* conn, uint8_t reason) {
+     battery_gatt_disconnected(conn);
++    hud_relay_disconnect(conn);
+     os_signal_disconnected(conn);
+@@ -847,2 +849,3 @@ static void hogp_ready_work_fn(struct k_work* work) {
+         battery_gatt_start(bt_hogp_conn(item.hogp));
++        hud_relay_start(bt_hogp_conn(item.hogp));
+
+@@ -1118,2 +1121,3 @@ static void usbd_msg_cb(struct usbd_context* const ctx, const struct usbd_msg* m
+         case USBD_MSG_VBUS_REMOVED:
++            hud_relay_usb(false);
+             LOG_INF("VBUS removed");
+@@ -1121,2 +1125,12 @@ static void usbd_msg_cb(struct usbd_context* const ctx, const struct usbd_msg* m
+             break;
++        case USBD_MSG_RESET:
++        case USBD_MSG_SUSPEND:
++            hud_relay_usb(false);
++            break;
++        case USBD_MSG_RESUME:
++            hud_relay_usb(true);
++            break;
++        case USBD_MSG_CONFIGURATION:
++            hud_relay_usb(msg->status != 0);
++            break;
+         default:
+@@ -1138,3 +1152,4 @@ static bool add_configuration(enum usbd_speed speed, struct usbd_config_node* co
+            CHK(usbd_register_class(&usbd, "hid_1", speed, 1)) &&
+-           CHK(usbd_device_set_code_triple(&usbd, speed, 0, 0, 0));
++           CHK(usbd_register_class(&usbd, "cdc_acm_0", speed, 1)) &&
++           CHK(usbd_device_set_code_triple(&usbd, speed, 0xEF, 0x02, 0x01));
+ }
+@@ -1316,2 +1331,3 @@ int main() {
+     battery_gatt_init();
++    hud_relay_init();
+     os_signal_init();
