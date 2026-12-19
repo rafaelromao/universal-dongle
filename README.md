@@ -163,7 +163,7 @@ pristine. `-p`, `-v` and `--source` are accepted for build-script compatibility.
 
 The build fetches the pinned upstream source, applies the
 [reset-button patch](https://github.com/rafaelromao/universal-dongle/blob/main/firmware/patches/0001-reset-button-pairing.patch),
-then the battery-telemetry patch, the [host OS observer, signal and flash code](#host-os-observer-and-signal-experimental)
+then the battery-telemetry patch, the [host OS observer and signal](#host-os-observer-and-signal-experimental)
 patches and the [keyboard LED forwarding](#keyboard-leds-experimental) patch in order
 (`firmware/patches/`), and copies the
 [pairing policy](https://github.com/rafaelromao/universal-dongle/blob/main/firmware/pairing_window.h)
@@ -211,7 +211,7 @@ keyboard. Do not reset unrelated keyboards or Bluetooth profiles.
 The dongle sits between the keyboards and one computer, so it is the only
 place that can tell which operating system that computer runs. A keyboard
 cannot: over Bluetooth it only sees the dongle, which looks the same whichever
-computer is plugged in. So the firmware does three things:
+computer is plugged in. So the firmware does two things:
 
 1. **Observes** the USB host: it watches how the host reads the dongle's
    string descriptors while it enumerates the dongle, and logs a guess. The
@@ -225,12 +225,6 @@ computer is plugged in. So the firmware does three things:
    `firmware/usb_host_os_classify.h`, which the compiled C++ tests run.
 2. **Signals** the verdict to the keyboards, the part added by
    `firmware/patches/0004-os-signal-writer.patch`.
-3. **Flashes** the verdict on the dongle's onboard LED, for anyone without a
-   serial adapter: [the flash code](#host-os-flash-code), added by
-   `firmware/patches/0006-os-verdict-led.patch`.
-
-The observer keeps up to four verdict listeners, so the signal writer and the
-flash code each get every change.
 
 ### The signal
 
@@ -272,46 +266,6 @@ device stack with real macOS and Linux hosts, what the monitor's switch does on
 the bus, and that a keyboard accepts the write. Everything above is read from
 source and covered by host-side tests of the rules, not by a keyboard.
 
-### Host OS flash code
-
-A diagnostic, for when you have no USB-serial adapter to read the log below
-with: the onboard blue status LED of the nice!nano shows the verdict. It needs
-no wiring and has no other use; the keyboards never see it.
-
-| Verdict | The LED |
-| --- | --- |
-| Linux | 2 flashes |
-| macOS | 3 flashes |
-| unknown | 1 long flash |
-
-The code is played **once** for each verdict: when the host is first recognised
-or changes (the unknown of an unplugged or switching bus included), and once at
-power-up (unknown, until a host has enumerated). Exact timings:
-
-```text
-dark 800 ms | flash(es) | dark 1000 ms | the usual indication returns
-short flash: on 400 ms, then 300 ms dark before the next short flash
-long flash:  on 1500 ms
-```
-
-so Linux takes 2.9 s, macOS 3.6 s and unknown 3.3 s. A new verdict while a code
-is playing replaces it from its dark lead-in.
-
-It cannot be mistaken for what the LED already does: the connection blink is
-100 ms on and 100 ms off, once per connected device, repeating about once a
-second; an enrollment window is steady on. These flashes are four to fifteen
-times longer than a connection blink, never more than three, played once, and
-always bracketed by darkness. While a code plays it takes over the LED; when it
-is over, the LED shows its usual state again (the connection blink or the
-steady light, whichever the dongle is in). A board without a usable status LED
-silently shows nothing.
-
-The LED is `led1` in upstream's devicetree overlay, the `blue_led` of the board
-(`gpio0` pin 15, active high). The rules and timings are
-`firmware/verdict_led_pattern.h`, covered by compiled C++ tests; that the LED
-really flashes, and that the observer's verdict is right, are not verified on
-hardware.
-
 ### The log
 
 What the log contains, as the message text (the format, not a captured
@@ -324,7 +278,6 @@ usb bus: VBUS removed at 15480 ms (+3135 ms since the last bus event)
 usb host os: probe=4 full=0 other=4 -> macos
 usb host os: bus down -> unknown
 host OS macos -> signal 1
-host OS macos: flash code of 3 flash(es)
 conn 0: OS signal 1 written
 conn 1: OS signal 1 refused (ATT error 0x0e)
 conn 1: OS signal retried in 500 ms
