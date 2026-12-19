@@ -45,8 +45,7 @@ patches=("$firmware"/patches/*.patch)
 sources=(pairing_window.h battery_telemetry.h battery_discovery.h battery_gatt.h battery_gatt.cc
     usb_host_os_classify.h usb_host_os_callbacks.h usb_host_os.h usb_host_os.cc
     os_signal.h os_signal_gatt.h os_signal_gatt.cc
-    led_forward.h led_forward_gatt.h led_forward_gatt.cc
-    verdict_led_pattern.h verdict_led.h verdict_led.cc)
+    led_forward.h led_forward_gatt.h led_forward_gatt.cc)
 tmp="$(mktemp "$artifact_dir/.universal-dongle.XXXXXXXX")"
 applied=()
 copied=false
