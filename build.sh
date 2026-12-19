@@ -42,7 +42,8 @@ app_src="$src/firmware-bluetooth/src"
 # Applied in order on top of the pinned upstream, and reverted in reverse order.
 patches=("$firmware"/patches/*.patch)
 # Our own sources, copied next to upstream's main.cc for the build only.
-sources=(pairing_window.h battery_telemetry.h battery_discovery.h battery_gatt.h battery_gatt.cc)
+sources=(pairing_window.h battery_telemetry.h battery_discovery.h battery_gatt.h battery_gatt.cc
+    usb_host_os_classify.h usb_host_os.h usb_host_os.cc)
 tmp="$(mktemp "$artifact_dir/.universal-dongle.XXXXXXXX")"
 applied=()
 copied=false
