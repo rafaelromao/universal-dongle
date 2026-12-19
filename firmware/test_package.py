@@ -18,7 +18,8 @@ SOURCES = ["pairing_window.h", "battery_telemetry.h", "battery_discovery.h", "ba
            "verdict_led_pattern.h", "verdict_led.h", "verdict_led.cc"]
 PATCHES = ["0001-reset-button-pairing.patch", "0002-battery-telemetry.patch",
            "0003-usb-host-os-observer.patch", "0004-os-signal-writer.patch",
-           "0005-keyboard-led-forwarding.patch", "0006-os-verdict-led.patch"]
+           "0005-keyboard-led-forwarding.patch", "0006-os-verdict-led.patch",
+           "0007-consumer-keys.patch"]
 
 
 class PackageTest(unittest.TestCase):
@@ -50,7 +51,8 @@ class PackageTest(unittest.TestCase):
         for patch, text in zip(PATCHES, ["patched\n", "patched\ntelemetry\n", "patched\ntelemetry\nobserver\n",
                                          "patched\ntelemetry\nobserver\nsignal\n",
                                          "patched\ntelemetry\nobserver\nsignal\nleds\n",
-                                         "patched\ntelemetry\nobserver\nsignal\nleds\nverdict\n"]):
+                                         "patched\ntelemetry\nobserver\nsignal\nleds\nverdict\n",
+                                         "patched\ntelemetry\nobserver\nsignal\nleds\nverdict\nkeys\n"]):
             source.write_text(text)
             self.git(upstream, "add", ".")
             diff = self.git(upstream, "diff", "--binary", "--cached")
@@ -72,7 +74,7 @@ class PackageTest(unittest.TestCase):
         helper.write_text(
             '#!/bin/bash\nset -euo pipefail\n'
             'cd "$1"\n'
-            'diff -u <(printf "patched\\ntelemetry\\nobserver\\nsignal\\nleds\\nverdict\\n") src/main.cc\n'
+            'diff -u <(printf "patched\\ntelemetry\\nobserver\\nsignal\\nleds\\nverdict\\nkeys\\n") src/main.cc\n'
             + "".join(f'test -f src/{file}\n' for file in SOURCES) +
             'mkdir -p artifacts\n'
             'cp "$UF2_FIXTURE" artifacts/remapper_nice_nano.uf2\n'
