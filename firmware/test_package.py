@@ -12,9 +12,12 @@ from test_verify_uf2 import block
 ROOT = Path(__file__).resolve().parents[1]
 # Copied by build.sh next to upstream's main.cc for the build only.
 SOURCES = ["pairing_window.h", "battery_telemetry.h", "battery_discovery.h", "battery_gatt.h", "battery_gatt.cc",
-           "usb_host_os_classify.h", "usb_host_os.h", "usb_host_os.cc"]
+           "usb_host_os_classify.h", "usb_host_os_callbacks.h", "usb_host_os.h", "usb_host_os.cc",
+           "os_signal.h", "os_signal_gatt.h", "os_signal_gatt.cc",
+           "led_forward.h", "led_forward_gatt.h", "led_forward_gatt.cc"]
 PATCHES = ["0001-reset-button-pairing.patch", "0002-battery-telemetry.patch",
-           "0003-usb-host-os-observer.patch"]
+           "0003-usb-host-os-observer.patch", "0004-os-signal-writer.patch",
+           "0005-keyboard-led-forwarding.patch"]
 
 
 class PackageTest(unittest.TestCase):
@@ -43,7 +46,9 @@ class PackageTest(unittest.TestCase):
                  "commit", "-qm", "fixture")
         sha = self.git(upstream, "rev-parse", "HEAD").strip()
         # Each patch only applies on top of the ones before it.
-        for patch, text in zip(PATCHES, ["patched\n", "patched\ntelemetry\n", "patched\ntelemetry\nobserver\n"]):
+        for patch, text in zip(PATCHES, ["patched\n", "patched\ntelemetry\n", "patched\ntelemetry\nobserver\n",
+                                         "patched\ntelemetry\nobserver\nsignal\n",
+                                         "patched\ntelemetry\nobserver\nsignal\nleds\n"]):
             source.write_text(text)
             self.git(upstream, "add", ".")
             diff = self.git(upstream, "diff", "--binary", "--cached")
@@ -65,7 +70,7 @@ class PackageTest(unittest.TestCase):
         helper.write_text(
             '#!/bin/bash\nset -euo pipefail\n'
             'cd "$1"\n'
-            'diff -u <(printf "patched\\ntelemetry\\nobserver\\n") src/main.cc\n'
+            'diff -u <(printf "patched\\ntelemetry\\nobserver\\nsignal\\nleds\\n") src/main.cc\n'
             + "".join(f'test -f src/{file}\n' for file in SOURCES) +
             'mkdir -p artifacts\n'
             'cp "$UF2_FIXTURE" artifacts/remapper_nice_nano.uf2\n'

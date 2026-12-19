@@ -1,0 +1,50 @@
+diff --git a/firmware-bluetooth/CMakeLists.txt b/firmware-bluetooth/CMakeLists.txt
+index b33928b..2bdf56c 100644
+--- a/firmware-bluetooth/CMakeLists.txt
++++ b/firmware-bluetooth/CMakeLists.txt
+@@ -14,6 +14,7 @@ target_include_directories(app PRIVATE ${REMAPPER_SRC})
+ target_sources(app PRIVATE
+     src/main.cc
+     src/battery_gatt.cc
++    src/os_signal_gatt.cc
+     src/usb_host_os.cc
+     ${REMAPPER_SRC}/config.cc
+     ${REMAPPER_SRC}/crc.cc
+diff --git a/firmware-bluetooth/src/main.cc b/firmware-bluetooth/src/main.cc
+index 2b92466..c048189 100644
+--- a/firmware-bluetooth/src/main.cc
++++ b/firmware-bluetooth/src/main.cc
+@@ -27,6 +27,7 @@
+ #include "config.h"
+ #include "descriptor_parser.h"
+ #include "globals.h"
++#include "os_signal_gatt.h"
+ #include "our_descriptor.h"
+ #include "pairing_window.h"
+ #include "platform.h"
+@@ -669,6 +670,7 @@ static void disconnected(struct bt_conn* conn, uint8_t reason) {
+     uint8_t conn_idx = bt_conn_index(conn);
+     with_pairing([&](PairingWindow& window, int64_t) { window.release(conn_idx); return true; });
+     battery_gatt_disconnected(conn);
++    os_signal_disconnected(conn);
+ 
+     discovery_started[conn_idx] = false;
+ 
+@@ -841,6 +843,9 @@ static void hogp_ready_work_fn(struct k_work* work) {
+ 
+         // Battery telemetry runs its own GATT discovery once HID is set up.
+         battery_gatt_start(bt_hogp_conn(item.hogp));
++
++        // The OS signal looks for its own service and writes the host OS to it.
++        os_signal_start(bt_hogp_conn(item.hogp));
+     }
+ }
+ static K_WORK_DEFINE(hogp_ready_work, hogp_ready_work_fn);
+@@ -1307,6 +1312,7 @@ int main() {
+     leds_init();
+     bt_init();
+     battery_gatt_init();
++    os_signal_init();
+     CHK(settings_subsys_init());
+     CHK(settings_register(&our_settings_handlers));
+     settings_load();

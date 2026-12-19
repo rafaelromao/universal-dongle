@@ -22,10 +22,12 @@ extern "C" {
 // Safe from any thread.
 enum host_os usb_host_os_get(void);
 
-// Called when the verdict changes, always from the system workqueue and never
-// with a lock held. Keep it short; it delays other system work. Only changes
-// after registration are reported, so read usb_host_os_get() once after
-// setting it. Pass NULL to remove it.
+// Registers a listener, called when the verdict changes, always from the
+// system workqueue and never with a lock held. Keep it short; it delays other
+// system work. Up to 4 listeners are kept: registering one that is already
+// registered changes nothing, and a second listener does not replace the
+// first. Only changes after registration are reported, so read
+// usb_host_os_get() once after registering. Pass NULL to remove them all.
 void usb_host_os_set_callback(void (*callback)(enum host_os os));
 
 // Fed every message main.cc's usbd_msg_cb receives. Logs bus resets and VBUS

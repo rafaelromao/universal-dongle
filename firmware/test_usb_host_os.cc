@@ -1,4 +1,5 @@
 #include "usb_host_os_classify.h"
+#include "usb_host_os_callbacks.h"
 
 #include <cassert>
 #include <cstring>
@@ -163,6 +164,73 @@ void names() {
     assert(std::strcmp(host_os_name(HOST_OS_UNKNOWN), "unknown") == 0);
 }
 
+// ---- the verdict listeners ----
+
+int calls_a = 0, calls_b = 0, calls_c = 0, calls_d = 0, calls_e = 0;
+enum host_os last_a = HOST_OS_UNKNOWN;
+void listener_a(enum host_os os) { calls_a++; last_a = os; }
+void listener_b(enum host_os) { calls_b++; }
+void listener_c(enum host_os) { calls_c++; }
+void listener_d(enum host_os) { calls_d++; }
+void listener_e(enum host_os) { calls_e++; }
+
+void listeners_do_not_replace_each_other() {
+    usb_host_os_callback_list list;
+    assert(usb_host_os_callbacks_add(&list, listener_a));
+    assert(usb_host_os_callbacks_add(&list, listener_b));
+    calls_a = calls_b = 0;
+    usb_host_os_callbacks_call(list, HOST_OS_MACOS);
+    assert(calls_a == 1 && calls_b == 1);
+    assert(last_a == HOST_OS_MACOS);
+}
+
+void the_same_listener_is_not_added_twice() {
+    usb_host_os_callback_list list;
+    assert(usb_host_os_callbacks_add(&list, listener_a));
+    assert(usb_host_os_callbacks_add(&list, listener_a));
+    calls_a = 0;
+    usb_host_os_callbacks_call(list, HOST_OS_LINUX);
+    assert(calls_a == 1);
+}
+
+void there_is_room_for_four_and_a_fifth_is_refused() {
+    usb_host_os_callback_list list;
+    assert(usb_host_os_callbacks_add(&list, listener_a));
+    assert(usb_host_os_callbacks_add(&list, listener_b));
+    assert(usb_host_os_callbacks_add(&list, listener_c));
+    assert(usb_host_os_callbacks_add(&list, listener_d));
+    assert(!usb_host_os_callbacks_add(&list, listener_e));
+    assert(usb_host_os_callbacks_add(&list, listener_d));  // already there: still a success
+    calls_a = calls_b = calls_c = calls_d = calls_e = 0;
+    usb_host_os_callbacks_call(list, HOST_OS_UNKNOWN);
+    assert(calls_a == 1 && calls_b == 1 && calls_c == 1 && calls_d == 1 && calls_e == 0);
+}
+
+void clearing_removes_them_all_and_leaves_room() {
+    usb_host_os_callback_list list;
+    usb_host_os_callbacks_add(&list, listener_a);
+    usb_host_os_callbacks_add(&list, listener_b);
+    usb_host_os_callbacks_clear(&list);
+    calls_a = calls_b = 0;
+    usb_host_os_callbacks_call(list, HOST_OS_LINUX);
+    assert(calls_a == 0 && calls_b == 0);
+    for (auto cb : { listener_a, listener_b, listener_c, listener_d }) {
+        assert(usb_host_os_callbacks_add(&list, cb));
+    }
+}
+
+void a_list_is_called_from_a_copy() {
+    // usb_host_os.cc copies the list under its lock and calls the copy
+    // without it, so a listener may register another without a deadlock.
+    usb_host_os_callback_list list;
+    usb_host_os_callbacks_add(&list, listener_a);
+    usb_host_os_callback_list copy = list;
+    usb_host_os_callbacks_add(&list, listener_b);
+    calls_a = calls_b = 0;
+    usb_host_os_callbacks_call(copy, HOST_OS_LINUX);
+    assert(calls_a == 1 && calls_b == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -176,5 +244,10 @@ int main() {
     the_rules_match_the_zmk_module();
     counts_saturate_instead_of_wrapping();
     names();
+    listeners_do_not_replace_each_other();
+    the_same_listener_is_not_added_twice();
+    there_is_room_for_four_and_a_fifth_is_refused();
+    clearing_removes_them_all_and_leaves_room();
+    a_list_is_called_from_a_copy();
     return 0;
 }
