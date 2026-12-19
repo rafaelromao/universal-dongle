@@ -1,0 +1,42 @@
+diff --git a/firmware-bluetooth/CMakeLists.txt b/firmware-bluetooth/CMakeLists.txt
+index 3e462c1..b33928b 100644
+--- a/firmware-bluetooth/CMakeLists.txt
++++ b/firmware-bluetooth/CMakeLists.txt
+@@ -14,6 +14,7 @@ target_include_directories(app PRIVATE ${REMAPPER_SRC})
+ target_sources(app PRIVATE
+     src/main.cc
+     src/battery_gatt.cc
++    src/usb_host_os.cc
+     ${REMAPPER_SRC}/config.cc
+     ${REMAPPER_SRC}/crc.cc
+     ${REMAPPER_SRC}/descriptor_parser.cc
+@@ -24,3 +25,7 @@ target_sources(app PRIVATE
+     ${REMAPPER_SRC}/remapper.cc
+     ${REMAPPER_SRC}/ps_auth.cc
+ )
++
++# usb_host_os.cc watches the host's string-descriptor requests by wrapping
++# the function Zephyr's USB device stack looks them up with.
++zephyr_ld_options(-Wl,--wrap=usbd_get_descriptor)
+diff --git a/firmware-bluetooth/src/main.cc b/firmware-bluetooth/src/main.cc
+index b162d36..2b92466 100644
+--- a/firmware-bluetooth/src/main.cc
++++ b/firmware-bluetooth/src/main.cc
+@@ -31,6 +31,7 @@
+ #include "pairing_window.h"
+ #include "platform.h"
+ #include "remapper.h"
++#include "usb_host_os.h"
+ 
+ LOG_MODULE_REGISTER(remapper, LOG_LEVEL_DBG);
+ 
+@@ -1099,6 +1100,9 @@ static void enable_usb(struct usbd_context* const ctx) {
+ }
+ 
+ static void usbd_msg_cb(struct usbd_context* const ctx, const struct usbd_msg* msg) {
++    // Logs bus resets and VBUS changes, and forgets the host OS when VBUS goes.
++    usb_host_os_usbd_msg(msg->type);
++
+     switch (msg->type) {
+         case USBD_MSG_VBUS_READY:
+             LOG_INF("VBUS ready");

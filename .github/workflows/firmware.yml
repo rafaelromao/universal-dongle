@@ -39,4 +39,33 @@ jobs:
             firmware/pairing_window.h
             firmware/battery_*.h
             firmware/battery_gatt.cc
+            firmware/usb_host_os*.h
+            firmware/usb_host_os.cc
+          if-no-files-found: error
+      # The linked image, for checking what the build really contains (for
+      # example that the USB host OS observer's linker wrap took effect). It is
+      # not firmware to flash.
+      - name: Collect the linked image
+        run: |
+          uf2="$(find build/universal-dongle/source/firmware-bluetooth/build/nice_nano -name remapper.uf2 | head -n 1)"
+          zephyr_dir="$(dirname "$uf2")"
+          mkdir -p build/debug
+          for name in remapper zephyr; do
+            for ext in elf map; do
+              if [ -f "$zephyr_dir/$name.$ext" ]; then cp "$zephyr_dir/$name.$ext" build/debug/; fi
+            done
+          done
+          # The resolved devicetree and Kconfig show the console UART's speed and
+          # whether USB messages are delivered from the system workqueue.
+          cp "$zephyr_dir/zephyr.dts" build/debug/
+          cp "$zephyr_dir/.config" build/debug/kconfig.config
+          ls -l "$zephyr_dir" build/debug
+          ls build/debug/*.elf build/debug/*.map
+          grep -n "current-speed" build/debug/zephyr.dts || true
+          grep -n "CONFIG_USBD_MSG_DEFERRED_MODE\|CONFIG_LOG_BACKEND_UART\|CONFIG_LTO\|CONFIG_LOG_MAX_LEVEL" build/debug/kconfig.config || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universal-dongle-debug
+          path: build/debug/*
+          retention-days: 14
           if-no-files-found: error
