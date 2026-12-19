@@ -391,6 +391,31 @@ indicators, how macOS and Linux write the LED report on this USB stack, and
 what a keymap's LED-driven features do with them. Everything above is read
 from source and covered by host-side tests of the rules.
 
+## Consumer keys
+
+The dongle does not forward a keyboard's reports as they are: it rebuilds them
+from its own USB report descriptor. A key whose HID usage is not declared there
+is dropped, with nothing logged, although the same key works from a keyboard
+plugged straight into the computer.
+
+Upstream declares next, previous, stop, play/pause, mute, volume up and down,
+and phone mute. `firmware/patches/0007-consumer-keys.patch` adds these consumer
+usages (ZMK's names in brackets):
+
+| Group | Keys |
+| --- | --- |
+| Power | power (`C_POWER`), reset (`C_RESET`), sleep (`C_SLEEP`), sleep mode (`C_SLEEP_MODE`) |
+| Display | brightness up and down (`C_BRI_UP`, `C_BRI_DN`) |
+| Transport | play, pause, record, fast forward, rewind, eject |
+| Launch | email, calculator, file browser, screen lock |
+| Browser | search, home, back, forward, refresh |
+
+Any other consumer usage is still dropped; add it to the same patch. The system
+control codes (`SYS_SLEEP` and friends) are not consumer keys, and ZMK itself
+does not send them, with or without the dongle.
+
+Checked by decoding the descriptor in tests. Not yet tried on hardware.
+
 ## Scope and validation
 
 - The maintainer has successfully tested operation with **four ZMK keyboards**
@@ -398,6 +423,9 @@ from source and covered by host-side tests of the rules.
   and 32 saved bonds; the full capacity and all device combinations have not
   been hardware-validated here.
 - Standard keyboard, mouse, media keys, buttons and scrolling are in scope.
+  The dongle rebuilds reports from its own descriptor, so a consumer key is
+  passed on only if that descriptor declares it: see
+  [Consumer keys](#consumer-keys).
   The receiver uses HID-over-GATT with passthrough; it does not proxy the ZMK
   split protocol. Standalone central battery use remains typical BLE central
   power consumption.
