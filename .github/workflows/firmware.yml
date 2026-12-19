@@ -73,3 +73,23 @@ jobs:
           path: build/debug/*
           retention-days: 14
           if-no-files-found: error
+      - name: Build experimental Rommana HUD receiver
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        run: ./build.sh --hud-relay
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        with:
+          name: universal-dongle-hud-relay
+          path: |
+            build/artifacts/universal-dongle-hud-relay.uf2
+            LICENSE
+            firmware/LICENSE.hid-remapper
+            firmware/upstream.env
+            firmware/patches/*.patch
+            firmware/optional/hud-relay.patch
+            firmware/*.h
+            firmware/*_gatt.cc
+            firmware/hud_relay_zephyr.cc
+            firmware/usb_host_os.cc
+            docs/hud-relay.md
+          if-no-files-found: error
