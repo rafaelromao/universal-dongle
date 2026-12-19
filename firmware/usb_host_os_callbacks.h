@@ -5,10 +5,9 @@
 // Free of Zephyr headers so the rules run on a host compiler in the tests
 // (firmware/test_usb_host_os.cc); usb_host_os.cc guards one with its lock.
 //
-// The observer first had one listener. The OS signal writer, and then the
-// status-LED flash code, each want the verdict, and a second registration must
-// not silently replace the first, so usb_host_os_set_callback() now keeps up
-// to kMax of them.
+// The observer first had one listener. Several can want the verdict, and a
+// second registration must not silently replace the first, so
+// usb_host_os_set_callback() now keeps up to kMax of them.
 #pragma once
 
 #include <stddef.h>
